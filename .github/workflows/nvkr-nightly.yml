@@ -130,3 +130,11 @@ jobs:
           (( remaining > 125 * 60 ))
           go -C demos/nvke test ./internal/nvkedemo -run '^TestEndToEnd$' -count=1 -v \
             -exec "env --chdir \"$GITHUB_WORKSPACE\"" -timeout "${remaining}s"
+      - name: Retain the failed site deployment log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-host-nvke-deploy-log-${{ github.run_attempt }}
+          path: nightly-site/runtime/host-nvke-deploy.log
+          if-no-files-found: ignore
+          retention-days: 1
