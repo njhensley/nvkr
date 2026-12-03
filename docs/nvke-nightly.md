@@ -150,8 +150,9 @@ the legacy published-artifact consumer. The maintained signed candidate is the c
 The generated `nvkr-run-nvke-nightly.yml` producer uses the complete
 [release composite](../inputs/definitions/nvke/nvke-release.composite.yaml), including its derived inventory, with its own
 [Environment](../inputs/environments/github-nvke-nightly.yaml). On first dispatch
-it freezes main once for `dsx-ai-factory/nvke`, `dsx-ai-factory/ovn-kubernetes`,
-`dsx-ai-factory/cluster-api-provider-nico` and `NVIDIA/aicr`. Toolchains, acquired
+it freezes main once for from-source producers in `dsx-ai-factory/nvke`, `dsx-ai-factory/ovn-kubernetes`,
+`dsx-ai-factory/cluster-api-provider-nico` and `NVIDIA/aicr`. This source selection does not
+replace released executable pins, including a pinned AICR executable. Acquired
 dependencies and the Rancher source remain pinned. Production retains its separate workflow and pins;
 future production releases publish below `ghcr.io/dsx-ai-factory/nvkr/candidate/nvke`. References to any
 releases already published remain unchanged.
@@ -185,3 +186,40 @@ Retain candidate manifests and exact source/material objects for at least the 14
 input/handoff artifact lifetime; authenticated source mirrors may supply retained commits.
 The input snapshot does not archive upstream Git objects. Missing exact inputs fail closed.
 Generation does not create credentials, registry permissions, retention policies or runners.
+
+### Management bundle integration
+
+[Issue #624](https://github.com/dsx-ai-factory/nvkr/issues/624) tracks adding
+`management-seed-provisioned` and `management-site-capnico` to this same release
+composite, alongside `aicr-inventory`. The integration depends on the catalog,
+ordinary composite outputs, captured file inputs, inventory bindings and toolchain
+execution specified by [ADR-33](adr/0033-management-cluster-bundle-inputs.md).
+Those outputs are not selected by the maintained composite yet.
+
+Production and nightly must select the same outputs and complete dependency closure.
+Each inventory must describe its lane's publication namespace; copying a production
+inventory into nightly would change the required identities. Management execution
+toolchains must be built inside the Run. Released AICR executable pins and acquired
+dependencies stay pinned, while recipes and configs must travel as captured bytes
+in the existing compile snapshot. Dispatch compilation must check binding names and
+kinds before builds. The pinned AICR resolver then checks selected-component coverage
+against the real inventory, and the fixed verify step checks the bundle before import.
+A missing package, failed resolver or verify step, or incomplete evidence must prevent
+the complete Release.
+
+Management bundles are reference-only. They carry chart coordinates and versions and
+image-index references, not chart archives or container images. The operator supplies
+install-time values and credentials separately: Helm needs chart-registry read access,
+and node runtimes need image read access. Captured values may name Secrets, but must
+not contain Secret values. Overrides supplied at installation are not covered by the
+signed bundle. NVKE bootstrap integration and verified chart delivery are separate
+downstream work; resolving and verifying a bundle does not test an installation or
+authenticate the chart bytes later fetched by Helm using a version tag.
+
+Acceptance needs a local-publication Run followed by a hosted Run, with immutable
+references and explicit scope recorded in [reconciliation](adr/reconciliation/adr-33.md).
+Both native tool platforms must be exercised, and the resulting bundle and inventory
+members must be verified and pulled. A local `static-unqualified` result cannot
+establish the hosted `pipeline-attested` claim. The qualification-named policy does
+not enable the retired `qualified` lane. No management-cluster execution or
+installation evidence is recorded here.
