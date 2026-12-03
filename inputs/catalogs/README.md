@@ -12,7 +12,7 @@ consumers move together. Producer keys and pins keep their existing contracts.
 
 | Catalog | Pin cohort and ownership |
 |---|---|
-| [`aicr`](aicr/registry.yaml) | NVIDIA AICR source products and acquired CLI release; independent AICR releases |
+| [`accelerated-clusters`](accelerated-clusters/registry.yaml) | NVIDIA AICR source products and acquired CLI release; independent AICR releases |
 | [`capnico`](capnico/registry.yaml) | Cluster API provider for NICo; its own upstream repository and release selection |
 | [`kubernetes-conformance`](kubernetes-conformance/registry.yaml) | Kubernetes test-version cohorts and Hydrophone; selected independently of the NVKE controller release |
 | [`local-path-provisioner`](local-path-provisioner/registry.yaml) | Rancher provisioner release, chart and helper-image pins |
@@ -60,7 +60,7 @@ values, bindings, install order and roles; NVKR maintainers own tool pins and ex
 
 Declared `files` subtrees must be excluded from producer-registry discovery, including maintenance, so
 `recipes/registry.yaml` is read only as AICR data. Ordinary nested producer catalogs remain discoverable.
-This scanner rule, content capture and directory material staging are not implemented. The separate
+This scanner rule, content capture and nested regular-file material staging are implemented and contract-tested. The separate
 `aicr` to `accelerated-clusters` rename must coordinate locators and generated Plans without renaming
 Release members. No rename or generated-file change is made by the contract update.
 
