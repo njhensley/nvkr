@@ -99,8 +99,10 @@ type LocalRunResult struct {
 	diskPublicationWait    sync.WaitGroup
 	diskCompletions        []diskProducerCompletion
 	materialConsumptions   map[string]producerConsumption
-	internalExecutables    map[string]*pipeline.ProducedExecutable
-	internalToolEvidence   map[string]map[string]string
+	// runPlan is the executed Plan, which carries a profile Run's invocation.
+	runPlan              *Plan
+	internalExecutables  map[string]*pipeline.ProducedExecutable
+	internalToolEvidence map[string]map[string]string
 }
 
 // QualificationLane returns the evidence lane recorded by this local execution.
@@ -311,7 +313,7 @@ func runLocal(ctx context.Context, plan *Plan, options LocalRunOptions, deps loc
 	options.Progress.Start(progressMode)
 	result = &LocalRunResult{SchemaVersion: LocalRunSchemaVersion,
 		Qualification: TierLocalExecution, PlanDigest: planDigest,
-		Workspace: filepath.ToSlash(options.Workspace)}
+		Workspace: filepath.ToSlash(options.Workspace), runPlan: plan}
 	owner := result
 	if hasLocalVMBuild(plan) {
 		options.materialOwner = owner
@@ -769,14 +771,18 @@ func admitLocalPlanBase(ctx context.Context, plan *Plan) error {
 	if err := rejectUnsupportedLocalPlanRequirements(plan, "local factory execution"); err != nil {
 		return err
 	}
-	if err := rejectBootPublicationRoute(plan, "local execution"); err != nil {
+	if plan.Environment.LocalPublication == nil {
+		if err := rejectBootPublicationRoute(plan, "local execution"); err != nil {
+			return err
+		}
+	} else if err := admitBootPublicationRoute(plan); err != nil {
 		return err
 	}
-	// The local profile copies full mirrors itself; selective boot was refused above.
+	// The local profile runs its own object copies and boot phases.
 	if plan.Environment.Publication != nil && len(plan.Environment.Publication.ObjectStores) != 0 && plan.Environment.LocalPublication == nil {
 		return e.New(e.CodeEngineCapability, "required object-store publication uses GitHub execution")
 	}
-	if PerOutputPublication(plan) {
+	if PerOutputPublication(plan) && plan.Environment.LocalPublication == nil {
 		return e.New(e.CodeEngineCapability, "per-output publication requires GitHub execution")
 	}
 	if len(plan.Environment.GitHubRunners) > 0 {

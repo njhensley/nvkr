@@ -32,6 +32,10 @@ import (
 // execution lane. It is interoperability evidence only, never release authority.
 const localPublicationMode = "local-publication"
 
+// localBootMode adds per-output publication and, with the test-only mock disk
+// producer, selective boot publication to the local publication profile.
+const localBootMode = "local-boot"
+
 // localSigner is one harness session's ephemeral key and the pinned cosign that
 // made it. The private half stays in the 0700 workspace and never enters inputs.
 type localSigner struct {
@@ -113,13 +117,17 @@ func download(ctx context.Context, url, digest, path string) error {
 // applyLocalPublication selects the profile in the scratch inputs. A profile
 // Plan admits no runner label, and the run itself must not look hosted. The
 // throwaway S3 service becomes the Run's one full-mirror destination.
-func (s *localSigner) applyLocalPublication(r *runner, input *definition.Definition, environment *definition.Environment, s3 *localS3) {
+func (s *localSigner) applyLocalPublication(r *runner, input *definition.Definition, environment *definition.Environment, s3 *localS3, boot bool) {
 	input.CosignTool = "cosign-module-tags"
 	environment.APIVersion = definition.EnvironmentObjectStoresAPIVersion
 	environment.RunsOn = ""
 	environment.Signing = &definition.Signing{Mode: "cosign", Identity: "^" + regexp.QuoteMeta(definition.LocalKeyIdentity) + "$", Issuer: definition.LocalKeyIssuer}
 	environment.LocalPublication = &definition.LocalPublication{Signer: definition.LocalSignerEphemeralKey, PublicKey: s.publicKey}
 	environment.Publication.ObjectStores = []definition.ObjectStoreDestination{s3.destination()}
+	if boot {
+		// Selective boot consumes output-local publications.
+		environment.Publication.Mode = "per-output-v1"
+	}
 	env := make([]string, 0, len(r.env)+6)
 	for _, item := range r.env {
 		if key, _, _ := strings.Cut(item, "="); key != "GITHUB_ACTIONS" && key != factory.LocalSigningKeyVariable && !strings.HasPrefix(key, "NVKR_LOCAL_S3_") {

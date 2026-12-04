@@ -191,13 +191,17 @@ func admitBootPublicationRoute(plan *Plan) error {
 	environment := plan.Environment
 	if environment.Tekton != nil || environment.GitLab != nil || environment.GitHubDevelopment || !PerOutputPublication(plan) ||
 		environment.Signing == nil || environment.Signing.Mode != SigningModeCosign {
-		return e.New(e.CodeEngineCapability, "selective boot publication requires GitHub per-output keyless publication")
+		return e.New(e.CodeEngineCapability, "selective boot publication requires per-output cosign publication on GitHub or under the local publication profile")
 	}
 	nodes, _ := planIndex(plan)
 	for _, bounds := range plan.BootPublication.Destinations {
 		for _, id := range []string{"prepare-boot/" + bounds.Name, "publish-boot/" + bounds.Name} {
 			if nodes[id].ID == "" {
 				return e.New(e.CodePipelineDrift, "selective boot Plan lacks compiled phase %q", id)
+			}
+			// The local publication profile runs both phases in its own Linux Run.
+			if environment.LocalPublication != nil {
+				continue
 			}
 			node, err := plan.GitHubExecutionFor(nodes[id])
 			if err != nil {

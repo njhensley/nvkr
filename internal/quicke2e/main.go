@@ -39,9 +39,10 @@ func main() {
 }
 
 func run(ctx context.Context) (resultErr error) {
-	profile := len(os.Args) == 2 && os.Args[1] == localPublicationMode
+	boot := len(os.Args) == 2 && os.Args[1] == localBootMode
+	profile := boot || len(os.Args) == 2 && os.Args[1] == localPublicationMode
 	if len(os.Args) != 1 && !profile {
-		return fmt.Errorf("quicke2e accepts no arguments or %q; use CONTAINER_RUNTIME to select the engine", localPublicationMode)
+		return fmt.Errorf("quicke2e accepts no arguments, %q or %q; use CONTAINER_RUNTIME to select the engine", localPublicationMode, localBootMode)
 	}
 	// The profile signs with the linux/amd64 pinned cosign on Linux only (ADR-18 §8).
 	if profile && (runtime.GOOS != "linux" || runtime.GOARCH != "amd64") {
@@ -144,7 +145,7 @@ func run(ctx context.Context) (resultErr error) {
 		if s3, err = r.startLocalS3(ctx, s3ID); err != nil {
 			return err
 		}
-		signer.applyLocalPublication(r, &input, &environment, s3)
+		signer.applyLocalPublication(r, &input, &environment, s3, boot)
 	}
 	if err := writeJSON(filepath.Join(work, "definition.json"), input); err != nil {
 		return err
