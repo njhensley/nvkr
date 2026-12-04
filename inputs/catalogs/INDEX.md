@@ -76,6 +76,15 @@ Recorded declarations only; no producer selection or upstream pin-set verificati
 | <code>"nvke"</code> | <code>"cert-manager-webhook-image"</code> | <code>"acquired"</code> |
 | <code>"nvke"</code> | <code>"cluster-api-provider-provisioned"</code> | <code>"source"</code> |
 | <code>"nvke"</code> | <code>"cluster-api-provider-provisioned-native-site"</code> | <code>"source"</code> |
+| <code>"nvke"</code> | <code>"management-nktp-chart"</code> | <code>"source"</code> |
+| <code>"nvke"</code> | <code>"management-nktp-collector-image"</code> | <code>"acquired"</code> |
+| <code>"nvke"</code> | <code>"management-nktp-kube-state-metrics-image"</code> | <code>"acquired"</code> |
+| <code>"nvke"</code> | <code>"management-nktp-kubectl-image"</code> | <code>"acquired"</code> |
+| <code>"nvke"</code> | <code>"management-nktp-lgtm-image"</code> | <code>"acquired"</code> |
+| <code>"nvke"</code> | <code>"management-nktp-metrics-server-image"</code> | <code>"acquired"</code> |
+| <code>"nvke"</code> | <code>"management-nktp-node-exporter-image"</code> | <code>"acquired"</code> |
+| <code>"nvke"</code> | <code>"management-nktp-operator-image"</code> | <code>"acquired"</code> |
+| <code>"nvke"</code> | <code>"management-nktp-target-allocator-image"</code> | <code>"acquired"</code> |
 | <code>"nvke"</code> | <code>"nktp-chart"</code> | <code>"source"</code> |
 | <code>"nvke"</code> | <code>"nktp-chart-native-site"</code> | <code>"source"</code> |
 | <code>"nvke"</code> | <code>"nktp-chart-release"</code> | <code>"source"</code> |

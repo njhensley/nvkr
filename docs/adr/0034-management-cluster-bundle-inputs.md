@@ -11,9 +11,8 @@
 ## Context
 
 Management bundles need product-owned AICR recipes and configs alongside exact references to charts and images
-packaged by the same Run. Before this extension, pinned-tool producers accepted regular-file materials but
-could not consume an authored data tree or a material placed inside it. Authored capture and nested file
-staging are now implemented and contract-tested. The inventory is an in-process file producer following
+packaged by the same Run. Authored capture and nested regular-file staging extend pinned-tool
+producers with an authenticated input tree. The inventory is an in-process file producer following
 sibling packaging. This decision defines the input contract; the owning ADRs define selection,
 membership, publication and composite declarations.
 
@@ -242,6 +241,15 @@ contract can be exercised. Planning refuses a named single-platform image where 
 index, before execution. Inventory production authenticates the packaged index and both required native
 children and their evidence; a missing child or evidence prevents inventory and bundle production.
 Neither one native test nor an emulated run establishes both-architecture support.
+
+For Temporal chart 0.74.0 only, njhensley accepted a temporary exception on 2026-12-03:
+`temporalio/server:1.30.3`, `temporalio/admin-tools:1.30.3` and `temporalio/ui:2.48.1` may
+remain tag-rendered in seed and site bundles. The rendered-image check requires explicit opt-in,
+the exact pinned chart archive and its Helm chart label; every other image remains digest-bound.
+These three references do not authenticate deployed image bytes. They must not be described as
+inventory-bound image identities. Chart selection and version checks still apply, and no general
+catalog-pin exception is granted. [Issue 644](https://github.com/dsx-ai-factory/nvkr/issues/644)
+tracks chart digest support and removal of this exception.
 
 ### 7. Reference-only delivery and credentials
 

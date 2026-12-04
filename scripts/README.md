@@ -26,6 +26,24 @@ The launcher runs in a child shell, so failure does not change the caller's SSH 
 fetch upstream main, stop for authored conflicts, regenerate derived files, check drift and create
 a signed DCO merge on the current feature branch. It leaves failures uncommitted and never pushes.
 
+`bash scripts/check-management-crds.sh RENDERED_YAML...` checks the combined Helm
+renders for duplicate CRD names and conversion webhooks. Pass every selected
+chart render together so ownership conflicts cannot be hidden by separate checks.
+It requires Mike Farah yq v4 and jq. Chart-specific checks own the expected CRD
+names and retention settings.
+
+`bash scripts/check-management-chart-versions.sh DATA INVENTORY` requires chart
+versions in the inventory and Helm overlay refs to match the component registry's
+checked versions. AICR otherwise accepts replacement inventory versions. This
+check does not authenticate chart archives; the catalog check must also compare
+their hashes and render their values.
+
+`bash scripts/check-management-dynamic-paths.sh CONFIG DATA RESOLVED_RECIPE`
+checks each dynamic export against the selected component's authored values.
+AICR can create missing dynamic paths; this check rejects them, duplicate exports
+and exports for unselected components. AICR separately rejects exports that
+intersect inventory-owned image fields.
+
 `test-tekton-kind.sh` runs the native AMD64 core Definition in an owned kind cluster with pinned Tekton
 and an in-cluster registry. The [Tekton guide](../docs/generate-pipeline.md#tekton-cluster-execution)
 lists prerequisites, trust scope and retained evidence. The GitHub acceptance workflow runs this same
