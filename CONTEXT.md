@@ -4,6 +4,20 @@ NVKR describes product outputs, records their production, and connects immutable
 The public lifecycle is Definition → Run → Release. Its six public objects are listed below; internal trust
 vocabulary preserves the distinctions needed to authenticate them.
 
+## Interface vocabulary
+
+The CLI naming contract is [ADR-17](docs/adr/0017-cli-sdk-foundation-and-package-topology.md#cli-naming-and-compatibility).
+`validate` means offline authored-input checks; `test` means suites against artifacts. The existing top-level
+`validate` suite command keeps its name until its migration. `inspect` describes one validated local object;
+`verify` authenticates under consumer policy; `browse` explores Release metadata without payload checks.
+`--output` selects an output name, `--out` a written path, `--format` an encoding, and `--output-format`
+a Definition packaging format. `--view` selects a projection. `--workspace` is scratch; `--run` selects a Run.
+
+Renamed visible commands, flags, authored-file forms and SDK names retain their old forms for two minor
+releases after the replacement ships. Hidden interfaces remain outside the naming cleanup. Authored files
+converge on `apiVersion` plus `kind` and one current version; generated records retain `schemaVersion` and
+their original bytes. These are migration rules; individual renames and decoder changes are staged separately.
+
 ## Public objects
 
 **Definition**:
@@ -98,6 +112,61 @@ _Avoid_: Bundle, mutable tag, clearance
 Consumer-owned requirements defining the acceptance scope, identities, evidence, and lifecycle state required for a Release. Acceptance of build evidence does not establish full release qualification or clearance.
 _Avoid_: Signing configuration, verification result, producer assertion
 
+## Shared vocabulary
+
+Use qualified names when a word has several meanings. The table lists common uses; the entries below define further terms.
+
+| Word | Use | Meaning |
+|---|---|---|
+| Profile | Builder profile | A deferred signed description of the builder and its execution constraints. |
+| Profile | Validation profile | Legacy `validate --config` diagnostic configuration; it does not select release acceptance policy. |
+| Profile | Local-plan profile | Provisional `validators run --profile` configuration for diagnostics against a local Plan. |
+| Profile | Local publication profile | Environment settings for the bounded local publication contract. |
+| Catalog | Component catalog | Pinned producer declarations selected by a Definition. |
+| Catalog | Validator catalog | Suite registrations selected for diagnostic execution. |
+| Bundle | Generated execution bundle | Provider files and their manifest carrying a Plan. |
+| Bundle | Binary bundle | Executable files and installation metadata for an Artifact. |
+| Bundle | OCI bundle | A delivered archive of producer-rendered files. |
+| Bundle | Attestation bundle | A signature and its supporting verification material. |
+
+### Output formats and producer output types
+
+A Definition's output format names the delivered representation. A component's output type names what
+its producer emits. They are separate choices: a `host-package` producer can supply an `executable` or
+`apt-repository` output. `catalog list --output-type` filters producer output types.
+
+| Definition output format | Internal Plan package kind |
+|---|---|
+| `executable` | `binary-bundle` |
+| `oci` | `container-image` |
+| `apt-repository` | `apt-repository` |
+| `helm-oci` | `helm-oci` |
+| `bundle-oci` | `bundle-oci` |
+| `disk-image` | `disk-image` |
+| `debian-package` | `debian-package` |
+
+Release browsing uses the Definition words. Plan package kinds retain their existing bytes until the
+Plan needs a new major version for another reason; vocabulary alone does not trigger a version bump.
+
+### Build network request and admission
+
+A component requests `none` or `default` build networking. The Environment separately admits producer
+requests through `offline-only` or `producer-declared`; omission means `offline-only`.
+`producer-declared` does not turn on networking for producers that request `none`. Source fetching and
+builder-specific network enforcement retain their own contracts.
+
+### Run stages
+
+| Stage | Purpose |
+|---|---|
+| Plan | Resolve pinned producers and inspect the generated graph and required outputs. |
+| Execute | Generate provider files or execute a local attempt. |
+| Evidence | Check artifacts and run the admitted qualification workflow. |
+| Records | List and inspect recorded attempts. |
+
+These stages organize work within the Run object. They introduce no additional lifecycle objects or
+acceptance claims.
+
 ## Definition and production relationships
 
 **Composite Definition**:
@@ -107,8 +176,7 @@ releases their named outputs through one Plan, Run and Release.
 [merge rules](docs/adr/0026-definition-composition.md#3-merge-rules-exact-union-never-precedence) and
 [member Release reuse](docs/adr/0026-definition-composition.md#6-reusing-already-published-member-releases-only-through-authenticated-acceptance-a-planned-follow-up);
 units U1–U8, including complete-composite hosted qualification with independent policies, are implemented
-and contract-tested. The [evidence ledger](docs/adr/reconciliation/adr-26.md#hosted-gpu-site-publication)
-owns hosted publication, qualification and independent consumer-acceptance status.
+and contract-tested.
 The composite supplies all maintained NVKE production, development and floating-source nightly bundles.
 The explicit ADR-26 U10 maintainer cutover supersedes the former retirement prerequisites; it does not
 establish independent consumer acceptance or change member Build identities.
@@ -138,18 +206,20 @@ exact output names, kinds and Build identities. Runtime package digests enter th
 Ordinary composite-owned outputs select the root and its complete material closure. The standalone
 inventory remains a required signed Release member, packaged at `artifacts/inventory.yaml` in gzip tar.
 Saved producer-less records retain their original meaning; current authoring rejects that syntax.
-[ADR-33](docs/adr/0033-management-cluster-bundle-inputs.md) also designs catalog-file capture and nested
-material staging for consuming tools; reconciliation records their separate implementation status.
+[ADR-34](docs/adr/0034-management-cluster-bundle-inputs.md) also designs catalog-file capture and nested
+material staging for consuming tools; the ADR distinguishes implemented capabilities from remaining acceptance.
 _Avoid_: Release readback, unsigned description, source producer
 
 **Management-cluster bundle**:
 A designed reference-only AICR bundle, with product-owned recipes and configs beside the producer catalog.
-AICR owns selection and rendering; NVKR's planned name/kind checks do not prove selected-component coverage.
+AICR owns selection and rendering; NVKR's implemented name/kind checks do not prove selected-component coverage.
 Its inventory binds the publication namespace; image references name one index covering both native Linux
 architectures. The toolchain is built inside the Run, and AICR executes offline without credentials.
 The Run's registry reader and publication writer are separate from downstream install credentials. Values
 may name Secrets but never contain their values. Chart archive verification and installation are downstream.
-This extension is not implemented; seed PostgreSQL awaits NVKE input.
+File capture, staging, inventory production and name/kind checks are implemented.
+The Run-built runtime route is implemented, with local ARM64 execution evidence;
+the complete management bundle remains unexercised. Seed PostgreSQL awaits NVKE input.
 _Avoid_: Installation schema, vendored dependencies, cluster acceptance, seventh lifecycle object
 
 **Disk-image output**:
@@ -239,8 +309,7 @@ scheduling structure, not a Definition, Run or Release, and never follows compos
 boundaries. It forwards original
 job results to the single finalizer; it does not authorize artifact acceptance. The complete Plan and required
 output set remain shared. The provider-independent execution graph owns membership, dependency conditions,
-partition validation and exact outcome accounting; adapters project this internal structure. Reconciliation
-records the full development execution and its hosted verification evidence. Qualification and full-product
+partition validation and exact outcome accounting; adapters project this internal structure. Qualification and full-product
 failure/cancellation recovery remain unproven.
 Production and development partial retries may transport retained same-Run artifacts from earlier attempts while preserving
 their original source bindings. Same-name candidates are bounded and authenticated before selecting the
@@ -340,7 +409,7 @@ owns its execution and authority boundary.
 _Avoid_: Component producer, qualified verifier, conformance receipt
 
 **Validation profile**:
-The legacy `validate --config` diagnostic configuration selecting a product publication and named check instances with
+The legacy `validate --validation-config` diagnostic configuration selecting a product publication and named check instances with
 separate suite/harness protocols and configuration. Tools are independently selected exact members
 of authenticated catalog-produced executable outputs. Its source and tools policy paths reference the existing
 qualification-policy format for artifact authentication; the profile does not replace those policies.
@@ -348,12 +417,32 @@ Top-level `validate` runs diagnostics, whereas `definition validate` checks stat
 Outputs remain descriptive and cannot authorize qualification or promotion.
 _Avoid_: Recipe, test dispatcher framework, verification policy
 
+**Validation plan**:
+A descriptive list of targets for one published release, produced by `release validation-plan` from the planners an
+authored directory lists. The release is read under a policy that authenticates its signed root. Each target names an
+executor and the inputs it takes. A plan carries no qualification authority and is distinct from the build Plan.
+_Avoid_: Run plan, qualification plan, test verdict
+
+**Target**:
+One entry of a validation plan, run as its own workflow job. Its inputs list every component the executor is
+given, each resolved to a version, a registry reference (digest-pinned when it comes from the release) or a served URL, and an origin.
+_Avoid_: Profile, stream, check
+
+**Planner**:
+A compiled, built-in implementation that turns a published release and its own configuration into targets.
+It runs nothing and claims no authority. The set is closed and is not a plugin mechanism.
+_Avoid_: Adapter, strategy, validator
+
+**Executor**:
+The workflow job that runs a target's inputs. It is named by a planners entry and is not NVKR code.
+_Avoid_: Planner, harness
+
 **Validator catalog**:
 A directory of validator registrations, organized as `{repository}/{suite-group}/{suite}.yaml`, separate from
 the producer catalog. Each registration describes one suite as a container command: its input roles, test
 origin, execution image and requirements. [ADR-24](docs/adr/0024-imported-validator-catalog.md) selects
-suites by ID or parent path and binds them to outputs of a completed Run. The provisional CLI slice still
-uses an indexed catalog and local-plan profiles until it migrates. Existing legacy validation routes retain
+suites by ID or parent path and binds them to outputs of a completed Run; `validators run` executes them.
+`validators run --profile` still uses the provisional indexed catalog and local-plan profiles until it is retired. Existing legacy validation routes retain
 their separate admission and capture contracts.
 _Avoid_: Producer catalog, upstream test implementation, executable plugin, qualification policy
 
@@ -382,7 +471,16 @@ Acceptance of a Release's signed membership, each named output's signatures and 
 _Avoid_: Payload verification, deployment readiness, full release acceptance
 
 **Evidence lane**:
-The contract governing an artifact's evidence. The supported production lane is pipeline-attested; the qualified reproduction and release lane is retired. Static or dry-run output is unqualified. Under the contract, locally signed publications under the local publication profile use the `unqualified-local-execution` lane, limited to artifact-publication and selected-boot scopes and never release; that publication and its verification are deferred and fail closed. ADR-16's implemented local qualification rehearsal signs locally in that lane under its own rules.
+The contract governing an artifact's evidence. Public lanes and factory evidence tiers share the values
+`static-unqualified`, `pipeline-attested` and `unqualified-local-execution`. The supported production
+lane is `pipeline-attested`; the `qualified` reproduction and release lane is retired. Static or dry-run
+output uses `static-unqualified`; local execution uses `unqualified-local-execution`.
+Under the contract, locally signed publications under the local publication profile use
+`unqualified-local-execution`, limited to artifact-publication and selected-boot scopes and never release;
+that publication and its verification are deferred and fail closed. ADR-16's implemented local
+qualification rehearsal signs locally in that lane under its own rules.
+The internal per-artifact labels `unqualified`, `qualified-execution` and `profile-free-acquisition`
+remain separate; current consumers reject `qualified-execution`.
 _Avoid_: Build category, signing mode, release status
 
 **Authenticated receipt**:
@@ -456,8 +554,7 @@ canonical result describes that local check only. An explicitly configured demo 
 on successful qualification of its built attempt. The demo’s explicit `qualifyLocal` opt-in owns preparation and registry shutdown around qualification.
 Explicit demo setup can also generate disposable local keys
 and a Plan-bound policy from the maintained complete demo scope; this is local operator trust, not
-independent organizational approval. Setup files grant no verification receipt. Reconciliation records actual demo-tool execution,
-consumer verification, negative cases and the scope of deployment-gate testing separately.
+independent organizational approval. Setup files grant no verification receipt.
 External suites outside the MVP are reported as not evaluated, never passed; a required suite needs authenticated
 subject-bound evidence.
 _Avoid_: Qualified reproduction, disk-content inspection, cluster conformance, build success
@@ -516,7 +613,21 @@ per-build indexes remain internal handoffs. The root signature covers these byte
 authored lifecycle objects or qualified evidence receipts. Run completion remains a separate claim.
 An explicit OCI representation is recorded in the digest-bound root-index annotation; inspecting that
 selection does not authorize rewriting a member or infer registry support.
+The root's `qualification` field is separate from the public evidence lane. Roots currently carry
+`diagnostic`, including roots supporting pipeline-attested verification. That field alone neither grants
+nor refuses a public lane. It will adopt the lane vocabulary when the root next needs a major version
+for another reason.
 _Avoid_: Mutable tag, clearance, separately authored product object
+
+**ReleaseExport** (custom-formatted release metadata output, proposed, not implemented):
+A spec the deployer owns and the root Definition refers to by pin, holding a template shaped like a file the
+consumer defines and filled with facts from one verified Release. Only `{$from: <path>}` reads a Release fact.
+Everything else is copied as written, and `{$literal: <value>}` marks a deliberate constant. NVKR validates the
+filled file against the consumer's pinned schema and signs it in CI after publish. An export can opt in to
+pushing the signed file and its bundle to the registry by digest. The consumer owns the spec,
+the schema and what each field means. An export isn't a Release output, a Release member or a public
+object. Proposed in [ADR-33](docs/adr/0033-release-export.md).
+_Avoid_: Install manifest generator, deployment plan, seventh public object
 
 **Lifecycle status**:
 The deferred qualified-lane acceptance or withdrawal contract, requiring authenticated freshness and time authority; its diagnostic status implementation is retired.
@@ -526,6 +637,7 @@ _Avoid_: Build status, local clock, mutable release contents
 
 **Component catalog**:
 Reusable producer, source, tool, and pin declarations from which Definitions select their inputs.
+The catalog v3 kind remains `SourceBuildRegistry`; the `Catalog` kind is deferred to catalog v4.
 A registry may select shared, digest-pinned declaration fragments; its lock still owns the complete expanded
 source and artifact key sets. Fragments are authoring inputs, not additional lifecycle objects.
 Command operands may reference confined files; loading expands their exact bytes into the existing argv.
@@ -538,6 +650,10 @@ _Avoid_: Inventory, registry destination
 **Component producer**:
 A catalog declaration describing how to build or acquire a named component from pinned inputs and which target
 platforms it supports. It carries build or acquisition instructions, never a deployment placement taxonomy.
+Producer mode `acquired` (formerly `acquisition`) describes byte-preserving acquisition of a pinned prebuilt
+artifact. Only the mode value changed; the `acquisition` JSON key is unchanged. Internal
+`pull` and `prebuilt-acquire` terms, and the `prebuilt-acquire/v2` and `acquired/v2` provenance build types,
+retain their existing identities.
 _Avoid_: Named output, artifact, authored build group
 
 **Pinned-tool producer**:
@@ -550,7 +666,6 @@ acquisition of the tool. Defined in [ADR-27](docs/adr/0027-pinned-tool-producers
 [outputs](docs/adr/0027-pinned-tool-producers.md#5-outputs-one-file-or-a-producer-written-oci-layout);
 the file form and one layout root with its explicit regular-file material closure are implemented.
 AICR layouts pass a fixed, separately owned post-render integrity check before packaging.
-Execution and acceptance evidence are scoped in the ADR-27 reconciliation.
 _Avoid_: Run-wide pipeline tool, release executable output, build script
 
 **Internal tool artifact**:

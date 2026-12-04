@@ -1,9 +1,9 @@
 # ADR-19 — Artifact membership and downstream deployment ownership
 
 - **Decision status:** Accepted (2026-11-14)
-- **Implementation maturity:** Tracked separately in `reconciliation/README.md`; implementation and test evidence do not
+- **Implementation maturity:** Implementation and test evidence do not
   constitute governance ratification.
-- **Acceptance-test maturity:** Tracked separately in `reconciliation/README.md`; green unit tests alone do not
+- **Acceptance-test maturity:** Green unit tests alone do not
   establish end-to-end conformance.
 - **Deciders:** njhensley
 - **Index:** ADR-19 in the consolidated NVKR ADR set (artifact membership and downstream ownership).
@@ -27,8 +27,8 @@ role affinity, deployment category, cluster context, CNI declaration or cluster 
 Different deliverable sets can use separate Definitions. No replacement grouping object is introduced.
 [ADR-26](0026-definition-composition.md) designs a composite Definition, implemented and contract-tested only,
 whose Release membership is the exact union of complete member Definitions' named outputs plus explicitly
-declared composite-owned outputs. Ordinary component-backed composite outputs are designed under ADR-33;
-the existing implementation admits only release-derived inventory declarations. Neither form overrides or
+declared composite-owned outputs. Ordinary component-backed composite outputs are implemented under ADR-34;
+current authoring rejects retired release-derived inventory declarations while saved records retain their original identity. Neither form overrides or
 deduplicates member outputs.
 
 Each output remains an independent required use even if another output has the same Build Digest. Preparation
@@ -64,8 +64,7 @@ to a decoded legacy description.
 
 ### Internal tools are required Run artifacts
 
-**Lane and maturity:** This contract applies to ordinary local and pipeline-attested Runs. The
-supported graph, execution and receipt integration are recorded in reconciliation. Native hosted
+**Lane and maturity:** This contract applies to ordinary local and pipeline-attested Runs. Native hosted
 inspection currently requires one disk consumer and its tool production in the same original owner;
 other consumers, composite tool merging and cross-job capability transport remain deferred. It grants
 no qualified execution, reproduction or new publication capability.
@@ -135,7 +134,7 @@ Consumers own deployment-role mapping, installer formats, source compatibility a
 completeness. NVKR admits an explicit named-output selection and the versioned AICR inventory encoding as
 a byte-changing packaging relationship. This inventory contains artifact facts, not topology, values or
 installation order. Management seed/site bundles are designed under
-[ADR-33](0033-management-cluster-bundle-inputs.md), not implemented. Product-owned deployment content lives
+[ADR-34](0034-management-cluster-bundle-inputs.md), not implemented. Product-owned deployment content lives
 as AICR recipes and configs beside its NVKR producer catalog and is captured by content. AICR owns the schema,
 selection, binding composition, rendering and layout. NVKR's plan-time reader checks binding names and kinds
 only; selected-component coverage remains AICR's responsibility. These concerns do not become an NVKR-owned
@@ -163,7 +162,7 @@ placement intent; downstream consumers that need such descriptions own them expl
 ## Acceptance evidence
 
 Contract checks must reject removed topology fields before output or subprocess work and preserve required-output
-and consumer-substitution negatives. Repository validation is tracked in reconciliation. Earlier cluster fixture tests are
+and consumer-substitution negatives. Earlier cluster fixture tests are
 not retained as an unused product interface. No external provisioning or runtime qualification is claimed.
 
 Internal-tool acceptance must cover failed and missing producers, wrong architecture, changed helper

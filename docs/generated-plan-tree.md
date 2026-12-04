@@ -7,7 +7,7 @@ A generated Plan is a frozen record of the selected inputs and operations. GitHu
 Start at an execution job in `.github/workflows/nvkr-run-nvke.yml`. Its `Producer commands` comment names `.github/nvkr-plan-store/index.json` and the job key. In that index:
 
 1. Find the job key under `jobs`. Each variant lists its `workflows`: bundle names and actual workflow files, including partition workers. Identical operations share one variant across bundles.
-2. Each `operations` entry names the factory `node` and execution `step`. A disk job has several operations under its shared `run-disk` step. Composite actions can contain the step; follow the workflow's local `uses` path to inspect its wrapper.
+2. Each `operations` entry names the factory `node` and execution `step`. A disk job has several operations under its shared `run-disk` step. A Run-built runtime job uses `run-runtime` to retain the original production receipt through every consumer, including fixed verification. Composite actions can contain the step; follow the workflow's local `uses` path to inspect its wrapper.
 3. `target`, `producer` and `record` identify the frozen producer instruction. `scripts` lists its exact raw script files. Open `record` for the ordered command operands, inline component configuration, source pins, environment, working directory, network, material and toolchain bindings. Operations without a producer execute NVKR's typed helpers rather than a catalog script.
 4. Find a script's store-relative `file` under `objects` in the same index to see its full SHA-256 and every bundle sharing those bytes. Different suffixes are different variants, even when their logical names match.
 
@@ -50,7 +50,7 @@ Catalogs and scripts keep short content suffixes because multiple variants may c
 is a locator. Full manifest hashes check file integrity; the typed Plan Digest binds the reconstructed
 canonical Plan. The shared index is descriptive, not authorization.
 
-`nvkr run plan --plan .github/nvkr-run-nvke/plan.json --json` verifies the manifest-listed tree and returns
+`nvkr run plan --plan .github/nvkr-run-nvke/plan.json --format json` verifies the manifest-listed tree and returns
 canonical bytes without resolving catalogs or rendering workflows. Complete adapter-file drift is checked
 separately by `make workflows-check`; each bundle check verifies its navigation and the shared object
 inventory. Checking all maintained bundles covers the entire navigation index without reading another
@@ -67,7 +67,7 @@ the committed store and manifests before changing the inputs. Do not edit frozen
 
 ## Consume from another CI adapter
 
-Use `factory.LoadPlanContext(ctx, path)` to load a tree or packed Plan, or export canonical JSON with `run plan --json`. Loading needs the root, its manifest and the shared objects that manifest lists; it does not require another bundle's manifest or the descriptive index. Transporting a packed Plan removes filesystem references and preserves Plan and Build Digests.
+Use `factory.LoadPlanContext(ctx, path)` to load a tree or packed Plan, or export canonical JSON with `run plan --format json`. Loading needs the root, its manifest and the shared objects that manifest lists; it does not require another bundle's manifest or the descriptive index. Transporting a packed Plan removes filesystem references and preserves Plan and Build Digests.
 
 An adapter consumes the validated graph, named outputs and execution requirements. It must preserve dependency edges, exact operation membership, runner/tool capabilities, isolation, credentials and result/evidence bindings. Provider job grouping is an adapter choice: GitHub job and step names in the shared index are navigation aids, not portable scheduling instructions. Do not execute stored `.sh` files as standalone jobs; their interpreter arguments, environment and authority come from the admitted Plan and executor.
 

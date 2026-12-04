@@ -21,9 +21,9 @@ import (
 // immutable manifest digest while constructing this value; the registry/name prefix
 // is not representable here.
 type LogicalNode struct {
-	Files             []material.FileTree            `json:"files,omitempty"`
 	ToolchainProducer *RuntimeProducer               `json:"toolchainProducer,omitempty"`
 	Inventory         *derivedoutput.ProducerBinding `json:"inventory,omitempty"`
+	Files             []material.FileTree            `json:"files,omitempty"`
 	ImageParentDigest string                         `json:"imageParentDigest,omitempty"`
 	ID                string                         `json:"id"`
 	Kind              string                         `json:"kind"`
@@ -85,9 +85,9 @@ const (
 // They make adding a field to a full graph type a deliberate Build-identity boundary
 // decision instead of silently inheriting a serializer's behavior.
 var nodeBuildIdentityRules = map[string]buildIdentityFieldRule{
-	"Files":             includeLogicalValueInBuildIdentity,
 	"ToolchainProducer": includeLogicalValueInBuildIdentity,
 	"Inventory":         includeLogicalValueInBuildIdentity,
+	"Files":             includeLogicalValueInBuildIdentity,
 	"ID":                includeLogicalValueInBuildIdentity,
 	"Kind":              includeLogicalValueInBuildIdentity,
 	"Needs":             includeLogicalValueInBuildIdentity,
@@ -162,8 +162,8 @@ func (g Graph) normalizedCopy() Graph {
 	c := g
 	c.Nodes = append([]Node(nil), g.Nodes...)
 	for i := range c.Nodes {
-		c.Nodes[i].Files = material.CloneFileTrees(g.Nodes[i].Files)
 		c.Nodes[i].Inventory = g.Nodes[i].Inventory.Clone()
+		c.Nodes[i].Files = material.CloneFileTrees(g.Nodes[i].Files)
 		c.Nodes[i].Needs = append([]string(nil), g.Nodes[i].Needs...)
 		c.Nodes[i].Env = append([]EnvVar(nil), g.Nodes[i].Env...)
 		c.Nodes[i].Requirements = execution.Clone(g.Nodes[i].Requirements)
@@ -214,9 +214,9 @@ func (g Graph) logicalGraph() LogicalGraph {
 	}
 	for _, node := range g.Nodes {
 		logical.Nodes = append(logical.Nodes, LogicalNode{
-			Files:             material.FileManifest(node.Files),
 			ToolchainProducer: cloneRuntimeProducer(node.ToolchainProducer),
 			Inventory:         node.Inventory.Clone(),
+			Files:             material.FileManifest(node.Files),
 			ID:                node.ID, Kind: node.Kind, Needs: append([]string(nil), node.Needs...),
 			Commit: node.Commit, TreeHash: node.TreeHash, Dest: node.Dest,
 			VendorCmd:   append([]string(nil), node.VendorCmd...),

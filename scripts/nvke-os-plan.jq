@@ -1,6 +1,18 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
+# Consume jq --slurp input so a stream of JSON values cannot masquerade as one
+# pin list. Validate the whole list before projecting any rows for handoff work.
+def nvke_source_pin_rows:
+  def sha40: type == "string" and length == 40 and test("^[0-9a-f]{40}$");
+  if length != 1 then error("expected exactly one source pin array")
+  else .[0] |
+    if type == "array" and length > 0 and
+      all(.[]; type == "object" and (.commit | sha40) and (.treeHash | sha40))
+    then .[] | [.commit, .treeHash] | @tsv
+    else error("expected a nonempty array of exact commit/tree pins") end
+  end;
+
 def disk_root:
   [.builds[0].executionGraph.nodes[] |
     select(.kind == "build" and .builderType == "vm-image") | .component] |
@@ -35,6 +47,9 @@ def nvke_source_closure($pins):
     .[-2:] | . == ["dsx-ai-factory", "nvke"] or . == ["dsx-ai-factory", "nvke.git"];
   # Remove this exact source-name exception once an NVKE rc includes
   # https://github.com/dsx-ai-factory/nvke/pull/2419.
+  # Membership comes from the candidate's loaded base catalog declarations.
+  # Rebinding a fetch consumer to an admitted source intentionally changes its
+  # membership; this is not a fixed component allowlist from the trusted checkout.
   ["nvke-os", "nvke-spire-agent-source"] as $exceptions |
   ($pins.exceptions | keys) == $exceptions and
   ($pins.exceptions["nvke-os"] | {commit, treeHash}) ==

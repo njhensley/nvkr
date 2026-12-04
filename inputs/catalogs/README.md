@@ -53,7 +53,7 @@ regenerate those copies and their predecessor bindings after editing their owner
 
 ## Designed management-cluster ownership
 
-[ADR-33](../../docs/adr/0033-management-cluster-bundle-inputs.md) assigns one shared external AICR tree to
+[ADR-34](../../docs/adr/0034-management-cluster-bundle-inputs.md) assigns one shared external AICR tree to
 `management-clusters/recipes/` and one config per bundle to `management-clusters/configs/`. These paths
 are designed, not present catalog entrypoints. The producer registry and lock stay at that catalog's root;
 a fixture inventory belongs in `testdata/`, outside captured recipe files. Product owners review recipe
@@ -61,7 +61,7 @@ values, bindings, install order and roles; NVKR maintainers own tool pins and ex
 
 Declared `files` subtrees must be excluded from producer-registry discovery, including maintenance, so
 `recipes/registry.yaml` is read only as AICR data. Ordinary nested producer catalogs remain discoverable.
-This scanner rule, content capture and directory material staging are not implemented. The separate
+This scanner rule, content capture and nested regular-file material staging are implemented and contract-tested. The separate
 `aicr` to `accelerated-clusters` rename must coordinate locators and generated Plans without renaming
 Release members. No rename or generated-file change is made by the contract update.
 

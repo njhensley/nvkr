@@ -152,9 +152,9 @@ type ArchiveMember struct {
 // Node is one vertex of the build DAG. Field presence depends on Kind; unused
 // fields are omitted from serialization so the digest stays tight.
 type Node struct {
-	Files             []material.FileTree            `json:"files,omitempty"`
 	ToolchainProducer *RuntimeProducer               `json:"toolchainProducer,omitempty"`
 	Inventory         *derivedoutput.ProducerBinding `json:"inventory,omitempty"`
+	Files             []material.FileTree            `json:"files,omitempty"`
 	ImageParentDigest string                         `json:"imageParentDigest,omitempty"`
 	ID                string                         `json:"id"`
 	Kind              string                         `json:"kind"`

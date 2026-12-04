@@ -68,6 +68,7 @@ func TestArtifactBindingsMalformed(t *testing.T) {
 		{"null section", bindingsHeader + "charts: null", "charts"},
 		{"null binding", bindingsHeader + "charts: {chart: null}", "chart"},
 		{"scalar binding", bindingsHeader + "charts: {chart: target}", "chart"},
+		{"key anchor", bindingsHeader + "charts: {&k chart: {}}", "chart"},
 		{"anchor", bindingsHeader + "charts: {chart: &c {}}", "chart"},
 		{"merge", bindingsHeader + "charts: {<<: {chart: {}}}", "charts"},
 		{"second document", bindingsHeader + "---\n{}", "document"},
@@ -83,13 +84,16 @@ func TestArtifactBindingsMalformed(t *testing.T) {
 }
 
 func TestArtifactBindingsBoundedReader(t *testing.T) {
+	validPrefix := bindingsHeader + "charts: {}\n#"
+	atLimit := validPrefix + strings.Repeat("x", int(MaxCatalogFileBytes)-len(validPrefix))
 	for _, test := range []struct {
 		name, path string
 		raw        []byte
 		code       e.Code
 	}{
 		{name: "captured provider", path: "recipes/artifacts/bindings.yaml", raw: []byte(bindingsHeader + "charts: {}")},
-		{name: "oversized", path: "bindings.yaml", raw: make([]byte, MaxCatalogFileBytes+1), code: e.CodeInvalidCatalog},
+		{name: "exact limit", path: "bindings.yaml", raw: []byte(atLimit)},
+		{name: "oversized", path: "bindings.yaml", raw: []byte(atLimit + "x"), code: e.CodeInvalidCatalog},
 		{name: "escaping path", path: "../bindings.yaml", raw: []byte(bindingsHeader), code: e.CodeInvalidCatalog},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -208,6 +212,60 @@ components:
 			delete(provider, "recipes/artifacts/bindings.yaml")
 			if _, err := LoadContext(t.Context(), provider); pinErrorCode(err) != e.CodeInvalidCatalog {
 				t.Fatalf("missing captured binding admitted: %v", err)
+			}
+		})
+	}
+}
+
+func TestInventoryBindingsOverlayPreservesCapture(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		initial bool
+		mutate  func(*Component)
+		invalid bool
+	}{
+		{"unchanged", true, func(*Component) {}, false},
+		{"changed content", true, func(c *Component) { c.BindingsContent = bindingsHeader + "charts: {other: {}}" }, true},
+		{"changed path", true, func(c *Component) { c.Bindings = "other.yaml" }, true},
+		{"removed", true, func(c *Component) { c.Bindings, c.BindingsContent = "", "" }, true},
+		{"inline addition", false, func(c *Component) {
+			c.Bindings, c.BindingsContent = "bindings.yaml", bindingsHeader+"charts: {chart: {}}"
+		}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := Component{BuilderType: BuilderReleaseInventory, Schema: "aicr-inventory-v1", Platforms: []string{"linux/amd64"}, OutputType: "file", ArtifactPath: "inventory.yaml", Materials: map[string]string{"chart": "chart-output"}}
+			if tc.initial {
+				c.Bindings, c.BindingsContent = "bindings.yaml", bindingsHeader+"charts: {chart: {}}"
+			}
+			base := &Catalog{Components: map[string]Component{"inventory": c}}
+			digest, err := base.SnapshotDigest()
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.mutate(&c)
+			overlay := Overlay{APIVersion: OverlayAPIVersion, Kind: OverlayKind, Name: "binding-replacement", RequiresCatalogDigest: digest, Components: map[string]ComponentReplacement{"inventory": {Component: &c}}}
+			stack, err := ApplyStack(base, overlay)
+			if tc.invalid {
+				if pinErrorCode(err) != e.CodeInvalidCatalog || stack != nil {
+					t.Fatalf("replacement admitted: %v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestInventoryBindingsRejectOtherRegistryBuilders(t *testing.T) {
+	for _, tc := range []struct{ field, message string }{
+		{"bindings: bindings.yaml", "requires builderType release-inventory"},
+		{"bindingsContent: inline", "unknown field \"bindingsContent\""},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			registry := strings.Replace(pinnedToolRegistry, "    builderType: pinned-tool", "    "+tc.field+"\n    builderType: pinned-tool", 1)
+			_, err := LoadContext(t.Context(), bytesProvider{RegistryFile: []byte(registry), LockFile: []byte(pinnedToolLock)})
+			if pinErrorCode(err) != e.CodeInvalidCatalog || !strings.Contains(err.Error(), tc.message) {
+				t.Fatalf("got %v", err)
 			}
 		})
 	}
