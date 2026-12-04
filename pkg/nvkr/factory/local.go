@@ -134,13 +134,15 @@ type localProducerSessionCloser interface {
 // The caller owns the returned result and must Close it after observation.
 func RunLocal(ctx context.Context, plan *Plan, options LocalRunOptions) (*LocalRunResult, error) {
 	options = withLocalDefaults(options)
+	deps := productionLocalRunDeps()
+	applyLocalBootMock(plan, &options, &deps)
 	if hasLocalVMBuild(plan) && !options.DryRun {
-		return runLocal(ctx, plan, options, productionLocalRunDeps())
+		return runLocal(ctx, plan, options, deps)
 	}
 	if err := AdmitLocal(ctx, plan, options); err != nil {
 		return nil, err
 	}
-	return runLocal(ctx, plan, options, productionLocalRunDeps())
+	return runLocal(ctx, plan, options, deps)
 }
 
 // AdmitLocal verifies every workspace-independent capability before the caller
@@ -553,6 +555,10 @@ func localSigningKeyPath() (string, error) {
 // is available. Reject its package operation before runtime, source or workspace
 // work; raw disk execution and static Plan inspection remain supported.
 func admitLocalDiskPublication(plan *Plan) error {
+	// The mock disk reuses the in-process ARC packager below; see local_boot_mock.go.
+	if localBootMock(plan) {
+		return nil
+	}
 	for _, node := range plan.Graph.Nodes {
 		if node.Kind == NodePackage && node.PackageKind == PackageDiskImage {
 			return e.New(e.CodeEngineCapability,
@@ -663,7 +669,8 @@ func runLocalNode(ctx context.Context, plan *Plan, node Node, options LocalRunOp
 		return result, nil
 	}
 	// Producer operations own safe replacement and reusable source receipts.
-	if node.IRNode == "" {
+	// A mock disk's package outputs were written by its evidence operation.
+	if _, role := localMockDiskNode(plan, node); node.IRNode == "" && role != "package" {
 		if err := resetFactoryNodeOutputs(plan, node, options.Workspace); err != nil {
 			return result, err
 		}
@@ -674,6 +681,8 @@ func runLocalNode(ctx context.Context, plan *Plan, node Node, options LocalRunOp
 	defer stopHeartbeat()
 	if directPacker {
 		err = populateDiskProducerCompletion(ctx, plan, node.ID, owner, deps.executeDisk)
+	} else if _, role := localMockDiskNode(plan, node); role != "" {
+		err = completeLocalMockDisk(ctx, plan, node, options.Workspace, owner, options.Stdout)
 	} else if IsObjectPublicationNode(plan, node.ID) {
 		if options.ObjectPublication == nil {
 			err = e.New(e.CodeEngineCapability, "local object publication requires its lifecycle executor")
