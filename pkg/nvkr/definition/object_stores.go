@@ -32,7 +32,7 @@ type S3ObjectStoreDestination struct {
 	Prefix              string `json:"prefix"`
 	Addressing          string `json:"addressing,omitempty"`
 	ExpectedBucketOwner string `json:"expectedBucketOwner"`
-	RoleRef             string `json:"roleRef"`
+	RoleRef             string `json:"roleRef,omitempty"`
 }
 
 type ObjectStoreTransfer struct {
@@ -96,6 +96,9 @@ func (environment Environment) validateObjectStores() error {
 		previous = destination.Name
 		if err := destination.Validate(); err != nil {
 			return err
+		}
+		if (destination.S3.RoleRef == "") != (environment.LocalPublication != nil) {
+			return e.New(e.CodeTrustPolicyMissing, "object store %q: the local publication profile uses run-time credentials and every other route a workload role", destination.Name)
 		}
 	}
 	return environment.validateBootReaderCredentials(destinations)
@@ -177,7 +180,13 @@ func (destination ObjectStoreDestination) Validate() error {
 	if len(s3.ExpectedBucketOwner) != 12 || strings.ContainsFunc(s3.ExpectedBucketOwner, func(c rune) bool { return c < '0' || c > '9' }) {
 		return e.New(e.CodeTrustPolicyMissing, "S3 publication requires an exact twelve-digit expected bucket owner")
 	}
-	if !githubCredentialRefPattern.MatchString(s3.RoleRef) || strings.HasPrefix(strings.ToUpper(strings.TrimPrefix(s3.RoleRef, "github:")), "GITHUB_") {
+	if s3.RoleRef == "" {
+		// Only a literal loopback endpoint may omit the workload role: the local
+		// publication profile supplies its credentials at run time.
+		if endpoint, err := url.Parse(s3.Endpoint); s3.Endpoint == "" || err != nil || !literalLoopback(endpoint.Host) {
+			return e.New(e.CodeTrustPolicyMissing, "S3 workload role must reference github:VARIABLE_NAME")
+		}
+	} else if !githubCredentialRefPattern.MatchString(s3.RoleRef) || strings.HasPrefix(strings.ToUpper(strings.TrimPrefix(s3.RoleRef, "github:")), "GITHUB_") {
 		return e.New(e.CodeTrustPolicyMissing, "S3 workload role must reference github:VARIABLE_NAME")
 	}
 	limits := destination.EffectiveTransfer()
