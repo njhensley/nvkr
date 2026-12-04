@@ -190,7 +190,7 @@ Generation does not create credentials, registry permissions, retention policies
 `management-seed-provisioned` and `management-site-capnico` to this same release
 composite, alongside `aicr-inventory`. The integration depends on the catalog,
 ordinary composite outputs, captured file inputs, inventory bindings and toolchain
-execution specified by [ADR-33](adr/0033-management-cluster-bundle-inputs.md).
+execution specified by [ADR-34](adr/0034-management-cluster-bundle-inputs.md).
 Those outputs are not selected by the maintained composite yet.
 
 Production and nightly must select the same outputs and complete dependency closure.
@@ -214,7 +214,7 @@ downstream work; resolving and verifying a bundle does not test an installation 
 authenticate the chart bytes later fetched by Helm using a version tag.
 
 Acceptance needs a local-publication Run followed by a hosted Run, with immutable
-references and explicit scope recorded in [reconciliation](adr/reconciliation/adr-33.md).
+references and explicit scope recorded in [reconciliation](adr/reconciliation/adr-34.md).
 Both native tool platforms must be exercised, and the resulting bundle and inventory
 members must be verified and pulled. A local `static-unqualified` result cannot
 establish the hosted `pipeline-attested` claim. The qualification-named policy does
