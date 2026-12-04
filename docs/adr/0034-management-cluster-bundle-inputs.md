@@ -84,7 +84,8 @@ at that relative path inside the verified private copy of `recipes/`. Before lau
 tree against the union of the authored manifest and authenticated material bindings, then exposes it
 read-only. This union accounts for `recipes/artifacts/inventory.yaml` and any required parent directories.
 Nested material files use canonical read-only mode `0444`, independent of producer or transport modes.
-Every directory in the exposed tree, including implicit parents, has mode `0555`. The executor verifies
+New material-parent directories are created with mode `0755` and sealed before execution. Every directory
+in the exposed tree, including implicit parents, has mode `0555`. The executor verifies
 those modes along with bytes and paths before each consumer launch, including after worker handoff.
 Authored files retain their normalized manifest modes. No other entry is admitted, and no material may
 overwrite an authored entry.
