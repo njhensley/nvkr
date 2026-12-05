@@ -52,6 +52,8 @@ components:
       evidence:
         none: true
   management-inventory-amd64:
+    # Integration glue for slice 623: check captured binding names before work.
+    bindings: recipes/artifacts/bindings.yaml
     builderType: release-inventory
     schema: aicr-inventory-v1
     platforms:
@@ -142,6 +144,8 @@ components:
     - "--output"
     - oci-layout:{{.Output}}
   management-inventory-arm64:
+    # Integration glue for slice 623: check captured binding names before work.
+    bindings: recipes/artifacts/bindings.yaml
     builderType: release-inventory
     schema: aicr-inventory-v1
     platforms:
