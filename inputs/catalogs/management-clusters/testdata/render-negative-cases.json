@@ -1,5 +1,13 @@
 [
   {
+    "label": "tenant aggregation overrides rules",
+    "mutation": "(.controller[] | select(.metadata.name == \"nvke-rbac\") | .decoded[\"manifest.yaml\"][] | select(.kind == \"ClusterRole\" and .metadata.name == \"nvke:cwe\") | .aggregationRule) = {clusterRoleSelectors:[{matchLabels:{extra:\"true\"}}]}"
+  },
+  {
+    "label": "cluster env outside collectors",
+    "mutation": ".nktp += [{kind:\"Pod\",metadata:{name:\"extra\"},spec:{containers:[{name:\"extra\",env:[{name:\"K8S_CLUSTER_NAME\",value:\"management-site\"}]}]}}]"
+  },
+  {
     "label": "swapped tenant subjects",
     "mutation": "(.controller[] | select(.metadata.name == \"nvke-rbac\") | .decoded[\"manifest.yaml\"][] | .subjects[]? | .name) |= (if . == \"spiffe://example.org/nvke-service/nke-controller/nke-controller\" then \"spiffe://example.org/nvke-service/capd-system/capd-manager\" elif . == \"spiffe://example.org/nvke-service/capd-system/capd-manager\" then \"spiffe://example.org/nvke-service/nke-controller/nke-controller\" else . end)"
   },
@@ -60,8 +68,8 @@
     "mutation": "(.controller[] | select(.kind == \"Deployment\") | .spec.template.spec.containers[] | select(.name == \"nke-controller\") | .volumeMounts) |= map(select(.name != \"nvke-auth-config\"))"
   },
   {
-    "label": "auth env on wrong container",
-    "mutation": "(.controller[] | select(.kind == \"Deployment\") | .spec.template.spec.containers[0].name) = \"sidecar\""
+    "label": "missing controller auth env",
+    "mutation": "(.controller[] | select(.kind == \"Deployment\") | .spec.template.spec.containers[] | select(.name == \"nke-controller\") | .env) |= map(select(.name != \"AUTH_CONFIG_PATH\"))"
   },
   {
     "label": "controller settings from wrong ConfigMap",

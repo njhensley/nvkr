@@ -49,7 +49,7 @@ check_crd_directory() {
   awk -v expected="$2" '
     /^# Source: / { source = $0 }
     /^kind: CustomResourceDefinition$/ {
-      if (source !~ /\/crds\//) exit 1
+      if (source !~ /^# Source: [^\/]+\/(charts\/[^\/]+\/)*crds\//) exit 1
       count++
     }
     END { if (count != expected) exit 1 }
@@ -59,7 +59,7 @@ normalize_render() {
   local source=$1 output=$2 index key
   yq -o=json -I=0 '.' "$source" | jq -s 'map(select(. != null))' > "$output"
   jq -r 'to_entries[] | select(.value.kind == "ConfigMap") | .key as $index |
-    .value.data | keys[] | select(. == "manifest.yaml" or . == "config.yaml" or
+    (.value.data // {}) | keys[] | select(. == "manifest.yaml" or . == "config.yaml" or
       . == "server.conf" or . == "agent.conf" or . == "controller-manager-config.yaml" or
       . == "oidc-discovery-provider.conf") | [$index, .] | @tsv' "$output" > "$work/payloads.tsv"
   while IFS=$'\t' read -r index key; do
@@ -72,7 +72,40 @@ normalize_render() {
 }
 check_render_contract() {
   jq -S -f "$script_dir/management-render-contracts.jq" "$1" > "$work/actual-contract.json" || fail 'cannot project rendered contract'
-  cmp "$work/expected-contract.json" "$work/actual-contract.json" || fail 'rendered fixture contract differs'
+  if ! cmp -s "$work/expected-contract.json" "$work/actual-contract.json"; then
+    diff -u "$work/expected-contract.json" "$work/actual-contract.json" >&2 || true
+    fail 'rendered fixture contract differs'
+  fi
+}
+check_issued_identities() {
+  # Independent of the golden file: derive this fixture's consumer identities
+  # from the rendered issuer template and domain. Admit only its supported
+  # namespace-only selector; this is not a general SPIRE template evaluator.
+  jq -e '
+    . as $render |
+    [.spire.identities[] | select(.spec.hint == "nvke-service")] as $issuers |
+    .controller.authentication as $controllers |
+    if ($issuers | length) != 1 or ($controllers | length) != 1 or
+      (.spire.server | length) != 1 or (.spire.server[0].documents | length) != 1
+      then error("ambiguous issuer or controller") else . end |
+    $issuers[0].spec as $issuer |
+    .spire.server[0].documents[0] as $server |
+    [[$controllers[0].namespace, $controllers[0].serviceAccount],
+     ["capi-system", "capi-manager"],
+     ["capi-kubeadm-control-plane-system", "capi-kubeadm-control-plane-manager"],
+     ["capi-kubeadm-bootstrap-system", "capi-kubeadm-bootstrap-manager"],
+     ["capd-system", "capd-manager"]] as $consumers |
+    if $issuer.namespaceSelector != {matchExpressions: [{key: "kubernetes.io/metadata.name", operator: "In", values: ($consumers | map(.[0]))}]} or
+      ($issuer.podSelector // {}) != {} or ($issuer | has("workloadSelectorTemplates"))
+      then error("unsupported fixture issuer selector") else . end |
+    [$consumers[] | . as $consumer | $issuer.spiffeIDTemplate |
+      split("{{.TrustDomain}}") | join($server.trust_domain) |
+      split("{{.PodMeta.Namespace}}") | join($consumer[0]) |
+      split("{{.PodSpec.ServiceAccountName}}") | join($consumer[1])] as $issued |
+    ($issued | length == (unique | length) and all(.[]; contains("{{") | not)) and
+    (([$render.controller.tenantRBAC[].documents[].subjects[]? | select(.kind == "User") | .name] | unique | sort) == ($issued | sort)) and
+    ($server.admin_ids == [$issued[0]])
+  ' "$1" >/dev/null || fail 'issued identities differ from tenant subjects or admin IDs'
 }
 for config in "${configs[@]}"; do
   name=$(basename "$config" .yaml)
@@ -138,6 +171,7 @@ for config in "${configs[@]}"; do
     check_component_images "$component" "$output"
     if [[ $component == controller ]]; then
       controller_cluster_values="$folder/cluster-values.yaml"
+      controller_namespace=$namespace
       # The same patched archive must preserve the upstream default for callers
       # that omit tests.enabled. Remove our override before the control render.
       yq 'del(.tests)' "$values" > "$work/controller-default-test-values.yaml"
@@ -155,6 +189,21 @@ for config in "${configs[@]}"; do
     '{controller: $controller[0], spire: $spire[0], nktp: $nktp[0], controller_defaults: $defaults[0]}' > "$work/renders.json"
   jq -S '.' "$root/testdata/$name-render-contract.json" > "$work/expected-contract.json"
   check_render_contract "$work/renders.json"
+  check_issued_identities "$work/actual-contract.json"
+  # Exercise the derived check without comparing to the golden fixture, so a
+  # future re-baseline cannot conceal a mismatch between issuer and consumers.
+  for mutation in \
+    '(.spire.identities[] | select(.spec.hint == "nvke-service") | .spec.spiffeIDTemplate) = "spiffe://{{.TrustDomain}}/wrong/{{.PodMeta.Namespace}}/{{.PodSpec.ServiceAccountName}}"' \
+    '.spire.server[0].documents[0].admin_ids = ["spiffe://example.org/stale"]'; do
+    jq "$mutation" "$work/actual-contract.json" > "$work/unaligned-contract.json"
+    expect_failure 'issued identities differ' 'independent issuer alignment' check_issued_identities "$work/unaligned-contract.json"
+  done
+  # Unrelated data-less and binary-only ConfigMaps must survive normalization.
+  cat "$work/rendered/controller.yaml" > "$work/controller-extra-configmaps.yaml"
+  printf '\n---\nkind: ConfigMap\nmetadata:\n  name: empty\n---\nkind: ConfigMap\nmetadata:\n  name: binary\nbinaryData:\n  example: Zml4dHVyZQ==\n' >> "$work/controller-extra-configmaps.yaml"
+  normalize_render "$work/controller-extra-configmaps.yaml" "$work/controller-extra-configmaps.json"
+  jq --slurpfile controller "$work/controller-extra-configmaps.json" '.controller = $controller[0]' "$work/renders.json" > "$work/extra-configmaps-renders.json"
+  check_render_contract "$work/extra-configmaps-renders.json"
   jq -ec 'if type == "array" and length > 0 and
     all(.[]; (keys == ["label", "mutation"]) and
       (.label | type == "string" and length > 0) and (.mutation | type == "string" and length > 0)) and
@@ -171,9 +220,12 @@ for config in "${configs[@]}"; do
   # the effective controller trust domain rather than the authored source value.
   cp "$controller_cluster_values" "$work/wrong-domain-values.yaml"
   yq -i '.spiffe.trustDomain = "other.example"' "$work/wrong-domain-values.yaml"
-  helm template controller "$charts/controller.tgz" --namespace nke-controller -f "$work/controller-default-test-values.yaml" -f "$work/wrong-domain-values.yaml" \
+  helm template controller "$charts/controller.tgz" --namespace "$controller_namespace" -f "$work/controller-default-test-values.yaml" -f "$work/wrong-domain-values.yaml" \
     --set-string 'spiffe.controllerSubject=,spiffe.cweSubject=,spiffe.capiManagerSubject=,spiffe.capiKubeadmControlPlaneManagerSubject=,spiffe.capiKubeadmBootstrapManagerSubject=,spiffe.capdManagerSubject=' > "$work/wrong-domain-render.yaml"
   normalize_render "$work/wrong-domain-render.yaml" "$work/wrong-domain-render.json"
+  jq -e '[.[] | select(.kind == "ConfigMap") | .decoded["manifest.yaml"][]? | .subjects[]? |
+    select(.kind == "User") | .name] | length > 0 and all(.[]; startswith("spiffe://other.example/"))' \
+    "$work/wrong-domain-render.json" >/dev/null || fail 'domain probe did not change fallback subjects'
   jq --slurpfile defaults "$work/wrong-domain-render.json" '.controller_defaults = $defaults[0]' "$work/renders.json" > "$work/negative-renders.json"
   expect_failure 'rendered fixture contract differs' 'effective controller domain differs' check_render_contract "$work/negative-renders.json"
   [[ ${#rendered[@]} -gt 0 ]] || fail 'bundle has no rendered components'
@@ -193,6 +245,8 @@ for config in "${configs[@]}"; do
     if [[ $(jq -r '.retention' <<< "$contract") == crds-directory ]]; then
       expected_crds=$(jq '.names | length' <<< "$contract")
       check_crd_directory "$output" "$expected_crds"
+      sed 's@/crds/@/templates/crds/@g' "$output" > "$work/template-crds.yaml"
+      expect_failure 'CRD source-directory coverage differs' 'CRDs below templates directory' check_crd_directory "$work/template-crds.yaml" "$expected_crds"
       awk '/^kind: CustomResourceDefinition$/ && !changed { print "kind: \"CustomResourceDefinition\""; changed=1; next } { print }' "$output" > "$work/partial-crd-match.yaml"
       yq -o=json -I=0 '.' "$work/partial-crd-match.yaml" | jq -se --argjson count "$expected_crds" '[.[] | select(.kind == "CustomResourceDefinition")] | length == $count' >/dev/null
       expect_failure 'CRD source-directory coverage differs' 'partial CRD source match' check_crd_directory "$work/partial-crd-match.yaml" "$expected_crds"

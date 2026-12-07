@@ -66,6 +66,15 @@ including a one-sided domain override through Helm. Update the fixture only
 when the corresponding pinned-chart behavior has been reviewed; it is not
 a description of arbitrary operator-supplied values.
 
+On a contract mismatch, the check prints a unified diff. After reviewing the
+chart and values changes, copy `actual-contract.json` from the printed config
+diagnostic directory to `testdata/site-capnico-render-contract.json` and rerun
+the check. That output is already canonical. An independent check derives this
+fixture's consumer identities from the rendered SPIRE template and domain and
+compares them with tenant subjects and admin IDs, even after a fixture update.
+It supports the fixture's namespace-only selector and three template variables;
+other selector or template forms require a reviewed checker change.
+
 Fixture inventory has synthetic OCI identities. Chart archive hashes are filled
 from the supplied diagnostic archives before rendering. These checks establish
 neither signed Release membership nor installation acceptance. Native CI

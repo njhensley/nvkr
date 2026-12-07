@@ -25,19 +25,20 @@ def auth:
   }] | ordered;
 def cluster_env: [.[]? | select(.name == "K8S_CLUSTER_NAME")];
 def exporters: .exporters | map_values(.endpoint);
+def tenant_rbac: configs("manifest.yaml") | map(.documents |= (map(identity + {roleRef, subjects, rules, aggregationRule}) | ordered));
 {
   controller: {
     namespaces: (.controller | namespaces),
     authentication: (.controller | auth),
     settings: (.controller | configs("config.yaml") | map(.documents |= map({apiAuth, rbacConfigMapName, managementNamespace}))),
-    tenantRBAC: (.controller | configs("manifest.yaml") | map(.documents |= (map(identity + {roleRef, subjects, rules}) | ordered))),
+    tenantRBAC: (.controller | tenant_rbac),
     hooks: (.controller | hooks)
   },
   # Clearing only explicit subjects in a second Helm render exposes the chart's
   # effective trust domain after cluster-values.yaml. No source-value merge is
   # used to approximate Helm's behavior.
   controllerDefaults: {
-    tenantRBAC: (.controller_defaults | configs("manifest.yaml") | map(.documents |= (map(identity + {roleRef, subjects, rules}) | ordered))),
+    tenantRBAC: (.controller_defaults | tenant_rbac),
     hooks: (.controller_defaults | hooks)
   },
   spire: {
@@ -48,6 +49,7 @@ def exporters: .exporters | map_values(.endpoint);
     manager: (.spire | configs("controller-manager-config.yaml") | map(.documents |= map({trustDomain, className, watchClassless, filterByClassName}))),
     oidc: (.spire | configs("oidc-discovery-provider.conf") | map(.documents |= map(.workload_api | {trust_domain})))
   },
+  nktpClusterNameCount: ([.nktp | .. | objects | select(.name? == "K8S_CLUSTER_NAME")] | length),
   nktp: [.nktp[] | select(.kind == "OpenTelemetryCollector") | identity + {
     clusterEnv: (.spec.env | cluster_env),
     exporters: (.spec.config | exporters),
