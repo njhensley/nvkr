@@ -24,6 +24,7 @@ Recorded declarations only; no producer selection or upstream pin-set verificati
 | <code>"kubernetes-conformance"</code> | <code>"conformance-image"</code> | <code>"acquired"</code> |
 | <code>"kubernetes-conformance"</code> | <code>"conformance-image-1-34"</code> | <code>"acquired"</code> |
 | <code>"kubernetes-conformance"</code> | <code>"conformance-image-1-36"</code> | <code>"acquired"</code> |
+| <code>"kubernetes-conformance"</code> | <code>"conformance-image-1-37"</code> | <code>"acquired"</code> |
 | <code>"kubernetes-conformance"</code> | <code>"hydrophone"</code> | <code>"source"</code> |
 | <code>"kubernetes-conformance"</code> | <code>"kubectl"</code> | <code>"source"</code> |
 | <code>"kubernetes-conformance"</code> | <code>"kubectl-1-34"</code> | <code>"source"</code> |
@@ -95,6 +96,8 @@ Recorded declarations only; no producer selection or upstream pin-set verificati
 | <code>"nvke"</code> | <code>"management-nktp-target-allocator-image"</code> | <code>"acquired"</code> |
 | <code>"nvke"</code> | <code>"nktp-chart"</code> | <code>"source"</code> |
 | <code>"nvke"</code> | <code>"nktp-chart-native-site"</code> | <code>"source"</code> |
+| <code>"nvke"</code> | <code>"nktp-chart-ngc"</code> | <code>"acquired"</code> |
+| <code>"nvke"</code> | <code>"nktp-chart-ngc-native-site"</code> | <code>"acquired"</code> |
 | <code>"nvke"</code> | <code>"nktp-chart-release"</code> | <code>"source"</code> |
 | <code>"nvke"</code> | <code>"nktp-collector-image"</code> | <code>"acquired"</code> |
 | <code>"nvke"</code> | <code>"nktp-kube-state-metrics-image"</code> | <code>"acquired"</code> |

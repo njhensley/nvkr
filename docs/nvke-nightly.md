@@ -14,7 +14,7 @@ cloud-init completion on both tenant nodes, the selected workload image and
 architecture, workload completion and cluster DNS. The parent passes only after
 natural tenant deletion, deletion verification and joined VM/backend/network cleanup.
 
-Source preparation reuses the existing AMD64 NVIDIA Definition and v0.23.0
+Source preparation reuses the existing AMD64 NVIDIA Definition and v0.24.0
 catalogs, preserving their producer commands, material graph and toolchains. It leaves
 committed catalogs and the NVKE checkout unchanged; other dependency pins retain
 their owners. NVIDIA OVN remains selected. The existing native helper self-pin
@@ -147,12 +147,20 @@ the legacy published-artifact consumer. The maintained signed candidate is the c
 The generated `nvkr-run-nvke-nightly.yml` producer uses the complete
 [release composite](../inputs/definitions/nvke/nvke-release.composite.yaml), including its derived inventory, with its own
 [Environment](../inputs/environments/github-nvke-nightly.yaml). On first dispatch
-it freezes main once for from-source producers in `dsx-ai-factory/nvke`, `dsx-ai-factory/ovn-kubernetes`,
-`dsx-ai-factory/cluster-api-provider-nico` and `NVIDIA/aicr`. This source selection does not
-replace released executable pins, including a pinned AICR executable. Acquired
+it freezes main once for `dsx-ai-factory/nvke`, `dsx-ai-factory/ovn-kubernetes`,
+`dsx-ai-factory/cluster-api-provider-nico` and `NVIDIA/aicr`. Toolchains, acquired
 dependencies and the Rancher source remain pinned. Production retains its separate workflow and pins;
 future production releases publish below `ghcr.io/dsx-ai-factory/nvkr/candidate/nvke`. References to any
 releases already published remain unchanged.
+
+The retained [site Go overlay](../inputs/catalogs/nvke/variants/nightly-go.json)
+and [tools Go overlay](../inputs/catalogs/tools/variants/nightly-go.json) select
+the earlier Go 1.27.4 image at `sha256:08bcb99a38f85a265f9a93d1d3323e2440eec333380f3ea26ee0dec9264bb41c`
+for their named components. The base catalogs now select a different Go 1.27.4
+index at `sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5`.
+The security refresh retains those explicit nightly selections; equal compiler
+versions do not make their image bytes or build identities equal. A passing
+nightly for an overlaid component does not validate the refreshed base image.
 
 After maintainer configuration and merge to main, dispatch the generated producer:
 
@@ -183,40 +191,3 @@ Retain candidate manifests and exact source/material objects for at least the 14
 input/handoff artifact lifetime; authenticated source mirrors may supply retained commits.
 The input snapshot does not archive upstream Git objects. Missing exact inputs fail closed.
 Generation does not create credentials, registry permissions, retention policies or runners.
-
-### Management bundle integration
-
-[Issue #624](https://github.com/dsx-ai-factory/nvkr/issues/624) tracks adding
-`management-seed-provisioned` and `management-site-capnico` to this same release
-composite, alongside `aicr-inventory`. The integration depends on the catalog,
-ordinary composite outputs, captured file inputs, inventory bindings and toolchain
-execution specified by [ADR-34](adr/0034-management-cluster-bundle-inputs.md).
-Those outputs are not selected by the maintained composite yet.
-
-Production and nightly must select the same outputs and complete dependency closure.
-Each inventory must describe its lane's publication namespace; copying a production
-inventory into nightly would change the required identities. Management execution
-toolchains must be built inside the Run. Released AICR executable pins and acquired
-dependencies stay pinned, while recipes and configs must travel as captured bytes
-in the existing compile snapshot. Dispatch compilation must check binding names and
-kinds before builds. The pinned AICR resolver then checks selected-component coverage
-against the real inventory, and the fixed verify step checks the bundle before import.
-A missing package, failed resolver or verify step, or incomplete evidence must prevent
-the complete Release.
-
-Management bundles are reference-only. They carry chart coordinates and versions and
-image-index references, not chart archives or container images. The operator supplies
-install-time values and credentials separately: Helm needs chart-registry read access,
-and node runtimes need image read access. Captured values may name Secrets, but must
-not contain Secret values. Overrides supplied at installation are not covered by the
-signed bundle. NVKE bootstrap integration and verified chart delivery are separate
-downstream work; resolving and verifying a bundle does not test an installation or
-authenticate the chart bytes later fetched by Helm using a version tag.
-
-Acceptance needs a local-publication Run followed by a hosted Run, with immutable
-references and explicit scope recorded in [reconciliation](adr/reconciliation/adr-34.md).
-Both native tool platforms must be exercised, and the resulting bundle and inventory
-members must be verified and pulled. A local `static-unqualified` result cannot
-establish the hosted `pipeline-attested` claim. The qualification-named policy does
-not enable the retired `qualified` lane. No management-cluster execution or
-installation evidence is recorded here.

@@ -136,50 +136,30 @@
       "kind": "oci",
       "repositorySuffix": "releases-local-path-provisioner-image-arm64"
     },
-    "output-nktp": {
+    "output-nico": {
       "credentialRef": "github:NVKR_DEV_REGISTRY_WRITE",
       "kind": "oci",
-      "repositorySuffix": "releases-nktp"
+      "repositorySuffix": "releases-nico"
     },
-    "output-nktp-collector-image": {
+    "output-nico-core-image": {
       "credentialRef": "github:NVKR_DEV_REGISTRY_WRITE",
       "kind": "oci",
-      "repositorySuffix": "releases-nktp-collector-image"
+      "repositorySuffix": "releases-nico-core-image"
     },
-    "output-nktp-kube-state-metrics-image": {
+    "output-nico-flow": {
       "credentialRef": "github:NVKR_DEV_REGISTRY_WRITE",
       "kind": "oci",
-      "repositorySuffix": "releases-nktp-kube-state-metrics-image"
+      "repositorySuffix": "releases-nico-flow"
     },
-    "output-nktp-kubectl-image": {
+    "output-nico-flow-image": {
       "credentialRef": "github:NVKR_DEV_REGISTRY_WRITE",
       "kind": "oci",
-      "repositorySuffix": "releases-nktp-kubectl-image"
+      "repositorySuffix": "releases-nico-flow-image"
     },
-    "output-nktp-lgtm-image": {
+    "output-nico-prereqs": {
       "credentialRef": "github:NVKR_DEV_REGISTRY_WRITE",
       "kind": "oci",
-      "repositorySuffix": "releases-nktp-lgtm-image"
-    },
-    "output-nktp-metrics-server-image": {
-      "credentialRef": "github:NVKR_DEV_REGISTRY_WRITE",
-      "kind": "oci",
-      "repositorySuffix": "releases-nktp-metrics-server-image"
-    },
-    "output-nktp-node-exporter-image": {
-      "credentialRef": "github:NVKR_DEV_REGISTRY_WRITE",
-      "kind": "oci",
-      "repositorySuffix": "releases-nktp-node-exporter-image"
-    },
-    "output-nktp-operator-image": {
-      "credentialRef": "github:NVKR_DEV_REGISTRY_WRITE",
-      "kind": "oci",
-      "repositorySuffix": "releases-nktp-operator-image"
-    },
-    "output-nktp-target-allocator-image": {
-      "credentialRef": "github:NVKR_DEV_REGISTRY_WRITE",
-      "kind": "oci",
-      "repositorySuffix": "releases-nktp-target-allocator-image"
+      "repositorySuffix": "releases-nico-prereqs"
     },
     "output-nvke-controller": {
       "credentialRef": "github:NVKR_DEV_REGISTRY_WRITE",

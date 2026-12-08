@@ -140,49 +140,29 @@
     "target": "output-local-path-provisioner-image-arm64"
   },
   {
-    "input": "package/publication-nktp",
-    "name": "output-nktp",
-    "target": "output-nktp"
+    "input": "package/publication-nico",
+    "name": "output-nico",
+    "target": "output-nico"
   },
   {
-    "input": "package/publication-nktp-collector-image",
-    "name": "output-nktp-collector-image",
-    "target": "output-nktp-collector-image"
+    "input": "package/publication-nico-core-image",
+    "name": "output-nico-core-image",
+    "target": "output-nico-core-image"
   },
   {
-    "input": "package/publication-nktp-kube-state-metrics-image",
-    "name": "output-nktp-kube-state-metrics-image",
-    "target": "output-nktp-kube-state-metrics-image"
+    "input": "package/publication-nico-flow",
+    "name": "output-nico-flow",
+    "target": "output-nico-flow"
   },
   {
-    "input": "package/publication-nktp-kubectl-image",
-    "name": "output-nktp-kubectl-image",
-    "target": "output-nktp-kubectl-image"
+    "input": "package/publication-nico-flow-image",
+    "name": "output-nico-flow-image",
+    "target": "output-nico-flow-image"
   },
   {
-    "input": "package/publication-nktp-lgtm-image",
-    "name": "output-nktp-lgtm-image",
-    "target": "output-nktp-lgtm-image"
-  },
-  {
-    "input": "package/publication-nktp-metrics-server-image",
-    "name": "output-nktp-metrics-server-image",
-    "target": "output-nktp-metrics-server-image"
-  },
-  {
-    "input": "package/publication-nktp-node-exporter-image",
-    "name": "output-nktp-node-exporter-image",
-    "target": "output-nktp-node-exporter-image"
-  },
-  {
-    "input": "package/publication-nktp-operator-image",
-    "name": "output-nktp-operator-image",
-    "target": "output-nktp-operator-image"
-  },
-  {
-    "input": "package/publication-nktp-target-allocator-image",
-    "name": "output-nktp-target-allocator-image",
-    "target": "output-nktp-target-allocator-image"
+    "input": "package/publication-nico-prereqs",
+    "name": "output-nico-prereqs",
+    "target": "output-nico-prereqs"
   },
   {
     "input": "package/publication-nvke-controller",

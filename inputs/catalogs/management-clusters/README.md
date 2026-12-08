@@ -47,11 +47,24 @@ make management-catalog-check MANAGEMENT_AICR=/absolute/path/aicr \
 ```
 
 The chart directory contains `COMPONENT.tgz` for each component in
-`recipes/registry.yaml`. Use AICR v1.4.0 and Helm v4.2.4. The check resolves,
+`recipes/registry.yaml`. Use AICR v1.4.0 and Helm v4.2.4; both versions are checked.
+Archive and executable
+hashes are verified only by the prepared Linux path. The check resolves,
 bundles and verifies the exact OCI layer, then checks chart versions, binding
-coverage, dynamic paths, rendered images and each chart's CRD contract.
-Negative cases exercise invalid versions, role/provider pairs, missing and
+coverage, dynamic paths, rendered images and each chart's CRD contract. The
+resolved recipe and bundle must both contain every component in the registry.
+Negative cases exercise invalid versions, unknown provider names, missing and
 invalid bindings, and conflicting CRD ownership.
+
+`testdata/site-capnico-render-contract.json` records the reviewed fixture's
+resource identities, tenant roles and bindings, SPIRE selectors and effective
+configuration, authentication projection, and collector settings. The check
+compares these structures without deduplicating them. A second controller
+render clears explicit subjects so Helm exposes the effective trust domain
+after applying `cluster-values.yaml`. Negative cases mutate individual contracts,
+including a one-sided domain override through Helm. Update the fixture only
+when the corresponding pinned-chart behavior has been reviewed; it is not
+a description of arbitrary operator-supplied values.
 
 Fixture inventory has synthetic OCI identities. Chart archive hashes are filled
 from the supplied diagnostic archives before rendering. These checks establish
@@ -80,7 +93,8 @@ alongside the matching digest is accepted. Images assembled in
 ConfigMap strings or scripts also require chart-specific checks.
 
 The [CRD ownership check](../../../scripts/check-management-crds.sh) rejects
-duplicate CRD names across chart renders and CRDs with conversion webhooks.
+duplicate CRD names across chart renders, CRDs with conversion webhooks and
+Kubernetes List documents.
 The catalog check compares each chart with `testdata/crd-contracts.yaml`,
 including its exact CRD names and retention mechanism.
 
@@ -106,13 +120,13 @@ pins. Run `bash scripts/generate-management-image-values.sh --write` after
 changing those pins; `--check` detects stale generated values. The chart's
 helpers receive `tag@sha256:digest` or their native digest field. Both native
 child pins and the parent image-index digest are required. The generated
-`pinned-images.yaml` supplies the matching inventory for NKTP render checks.
+`pinned-images.yaml` supplies the matching inventory only for NKTP render checks.
 NKTP pulls these pinned indexes directly from docker.io, ghcr.io, quay.io and
 registry.k8s.io. Its generated values bypass the copies published by the NVKR
 Release; inventory bindings do not relocate NKTP repositories. Operators must
 provide pull access to those upstream registries.
 
-Controller chart 0.23.0 has a catalog source patch exposing `tests.enabled`.
+Controller chart 0.24.0 has a catalog source patch exposing `tests.enabled`.
 Management values set it to `false` to omit the hardcoded BusyBox test hook.
 Other users of the patched chart retain its default test behavior. The controller's
 three templated CRDs already carry keep annotations; NKTP's eight CRDs use Helm's
@@ -124,6 +138,23 @@ The prepared site PostgreSQL, Temporal and SPIRE values come from
 [NVKE's draft catalog](https://github.com/dsx-ai-factory/nvke/tree/42ce4803d9ce396d875a8ea5e605bb41938a10cd/aicr-catalog),
 with credential references and inventory-filled image fields. They target chart
 versions 18.5.15, 0.74.0 and 0.30.1 respectively. They do not select a seed database.
+
+Controller API authentication is enforced (`apiAuth.enabled: true`,
+`permissive: false`). Controller 0.24.0 embeds authentication in the mounted
+`nvke-controller-config` settings file; the separate `nvke-auth-config` and
+`AUTH_CONFIG_PATH` mechanism is removed upstream. Operators supply
+`controller:apiAuth.config` with their accepted audiences, issuers and JWKS
+settings. The committed policy uses `.invalid` issuer and JWKS hosts and contains
+no trusted keys or pod credential paths, so it cannot authenticate callers until
+replaced. Whether the controller refuses startup or rejects all tokens with this
+placeholder has not been exercised. Helm rejects enabled authentication without
+a configuration; the controller validates the issuer policy at startup. API
+authorization retains the chart's disabled default and requires a separate
+operator policy to enable.
+
+Operators supply `nktp:global.clusterName` at installation. The chart injects
+`K8S_CLUSTER_NAME` directly into its collectors; no `nktp-cluster` ConfigMap is
+required. `management-site` is a fixture name.
 
 Operators create `nvke-postgresql` in namespace `postgres`, with the
 `postgres-password` key, and `temporal-postgresql-default` and
@@ -142,6 +173,13 @@ repository already includes its registry. Helm test hooks remain enabled and
 their images are part of the coverage check. Operators supply the trust domain,
 OIDC issuer address and certificate issuer, and the TPM hashes ConfigMap; the
 example domain and addresses in the site values are not installation defaults.
+Set `controller:spiffe.trustDomain` to the same trust domain, and supply all five
+`controller:spiffe.*Subject` exports with the corresponding namespace-qualified
+SPIFFE IDs. The controller, CAPI managers and CAPD manager use
+`spiffe://DOMAIN/nvke-service/NAMESPACE/SERVICEACCOUNT`; the controller's ID must
+also match `spire:spire-server.adminIDs`. The render check compares these issued
+IDs with the controller chart's tenant RBAC subjects. The controller chart creates
+`nvke-system` for the tenant RBAC ConfigMap.
 
 Cert-manager v1.21.1 uses `crds.enabled` and `crds.keep` for its six templated CRDs.
 SPIRE CRDs 0.6.1 uses `annotations.helm.sh/resource-policy` for its three CRDs.
@@ -151,17 +189,18 @@ remains enabled and its image must also be inventory-bound. The rendered-image
 check also checks `--acme-http01-solver-image`, which selects the image for solver
 Pods created later by the controller.
 
-CAPNICo 0.0.45 accepts a complete digest reference in
-`manager.image.repository`. Its four templated CRDs use `crd.enabled` and
-`crd.keep`; all four were checked for retention and exclusive ownership alongside
-cert-manager and SPIRE CRDs. Operators supply NICo credentials separately and
+CAPNICo 0.3.0 accepts a complete digest reference in
+`manager.image.repository`. Its five templated CRDs, including NicoIdentity, use
+`crd.enabled` and `crd.keep`; all five were checked for retention and exclusive
+ownership alongside cert-manager and SPIRE CRDs. Operators supply NICo credentials separately and
 configure registry pull Secret references through `manager.imagePullSecrets`.
 The chart must be installed only once per management cluster because it owns
 fixed cluster-scoped RBAC names.
 
 NVKR maintainers review tool pins, producer layout and checks. NVKE chart owners
-review recipe values, bindings and role/provider content; NKTP maintainers review
-its values. The path rules in [CODEOWNERS](../../../.github/CODEOWNERS) use the
+review recipe values, bindings and role/provider content. NKTP values route to
+the repository write team until the upstream NKTP team has repository access.
+The path rules in [CODEOWNERS](../../../.github/CODEOWNERS) use the
 existing NVKR maintainer roster and NVKE's chart ownership policy.
 
 Never put credentials in recipes, fixture inventories or configs. Values may

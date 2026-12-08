@@ -9,6 +9,9 @@ global:
       strictMode: false
     trustDomain: example.org
     jwtIssuer: https://nke.site-controller.internal
+    namespaces:
+      system:
+        create: true
   installAndUpgradeHooks:
     enabled: false
   deleteHooks:
@@ -56,7 +59,7 @@ spire-server:
     k8sConfigMap:
       namespace: spire-system
   adminIDs:
-  - spiffe://example.org/nvke-service/nke-controller
+  - spiffe://example.org/nvke-service/nke-controller/nke-controller
   controllerManager:
     validatingWebhookConfiguration:
       failurePolicy: Ignore
@@ -72,7 +75,7 @@ spire-server:
               - nke-controller
         nvke-service:
           type: raw
-          spiffeIDTemplate: spiffe://{{.TrustDomain}}/nvke-service/{{.PodSpec.ServiceAccountName}}
+          spiffeIDTemplate: spiffe://{{.TrustDomain}}/nvke-service/{{.PodMeta.Namespace}}/{{.PodSpec.ServiceAccountName}}
           namespaceSelector:
             matchExpressions:
             - key: kubernetes.io/metadata.name
@@ -82,6 +85,7 @@ spire-server:
               - capi-system
               - capi-kubeadm-control-plane-system
               - capi-kubeadm-bootstrap-system
+              - capd-system
     image:
       registry: ''
       repository: registry.invalid/spire-controller-manager-image

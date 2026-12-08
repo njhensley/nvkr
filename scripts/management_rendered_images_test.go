@@ -13,7 +13,8 @@ import (
 	"time"
 )
 
-func TestManagementRenderedImages(t *testing.T) {
+func requireManagementShellTools(t *testing.T) {
+	t.Helper()
 	for _, tool := range []string{"bash", "jq", "yq"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			if os.Getenv("NVKR_REQUIRE_SHELL_TOOLS") == "1" {
@@ -22,6 +23,10 @@ func TestManagementRenderedImages(t *testing.T) {
 			t.Skipf("requires %s: %v", tool, err)
 		}
 	}
+}
+
+func TestManagementRenderedImages(t *testing.T) {
+	requireManagementShellTools(t)
 	const digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	const image = "registry.example.com/server@" + digest
 	const inventory = `apiVersion: aicr.run/v1beta1
@@ -36,6 +41,7 @@ artifacts:
 		name, inventory, rendered string
 		ok                        bool
 	}{
+		{"ConfigMap image data is not a workload", inventory, "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: fixture}\ndata: {image: arbitrary-text}\n", true},
 		{"bound digest", inventory, pod + image, true},
 		{"tag alongside bound digest", inventory, pod + "registry.example.com/server:v0.23.0@" + digest, true},
 		{"registry port with tag and digest", strings.ReplaceAll(inventory, "registry.example.com", "registry.example.com:5000"), pod + "registry.example.com:5000/server:v0.23.0@" + digest, true},
@@ -94,6 +100,7 @@ artifacts:
 }
 
 func TestManagementTemporalException(t *testing.T) {
+	requireManagementShellTools(t)
 	const inventory = `apiVersion: aicr.run/v1beta1
 kind: ArtifactInventory
 artifacts:

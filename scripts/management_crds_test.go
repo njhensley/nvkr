@@ -14,20 +14,14 @@ import (
 )
 
 func TestManagementCRDOwnership(t *testing.T) {
-	for _, tool := range []string{"bash", "jq", "yq"} {
-		if _, err := exec.LookPath(tool); err != nil {
-			if os.Getenv("NVKR_REQUIRE_SHELL_TOOLS") == "1" {
-				t.Fatal(err)
-			}
-			t.Skipf("requires %s: %v", tool, err)
-		}
-	}
+	requireManagementShellTools(t)
 	const crd = "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: fixtures.example.com\n"
 	for _, tc := range []struct {
 		name    string
 		renders []string
 		ok      bool
 	}{
+		{"List containing CRD", []string{"apiVersion: v1\nkind: List\nitems:\n  - apiVersion: apiextensions.k8s.io/v1\n    kind: CustomResourceDefinition\n    metadata: {name: fixtures.example.com}\n"}, false},
 		{"single owner", []string{crd}, true},
 		{"distinct owners", []string{crd, strings.ReplaceAll(crd, "fixtures", "others")}, true},
 		{"chart without CRDs", []string{"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: fixture\n"}, true},

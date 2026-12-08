@@ -39,7 +39,9 @@ make check
 notices drift, workflow drift, Fern docs and throwaway-S3 boot publication checks. Workflow drift re-reads the
 pinned NVKE source, so it needs network access to the public NVKE repository; the docs check needs Node and the
 Fern CLI; `make test-boot-s3` needs Docker, `openssl`, `curl` and a Docker Hub image pull. CodeQL runs only on
-GitHub.
+GitHub. The file-payload scanner check (`make test-file-sbom`) needs native Linux AMD64 or ARM64 and
+network access to GitHub releases for the catalog-pinned Syft executable. The target reports an explicit
+skip on non-Linux hosts, including macOS; the merge gate requires both native Linux architectures.
 
 The management catalog check needs AICR v1.4.0, Helm v4.2.4 and the exact chart
 versions listed in the [catalog guide](inputs/catalogs/management-clusters/README.md#config-checks).
@@ -188,7 +190,7 @@ resume capabilities. The [demo index](demos/README.md) provides bounded generati
 journeys with their prerequisites.
 
 The bundle records its selected Definition and Environment in `.github/nvkr-run-nvke/plan.json`.
-The maintained release selection is the 84-output [NVKE release composite](inputs/definitions/nvke/README.md), including
+The maintained release selection is the 59-output [NVKE release composite](inputs/definitions/nvke/README.md), including
 plain and public-bootstrap FDE disks for both native architectures. The separate
 [FDE diagnostic workflow](inputs/definitions/diagnostics/fde.md) selects one build-only disk for branch iteration.
 Regenerate with the intended selection after changing its inputs or generator code:
@@ -264,7 +266,7 @@ leg remains follow-up; selectable runtime support alone is not proof that a part
 
 ## Test pipeline changes on a feature branch
 
-The committed `nvkr-dev.yml` runs the **83-output NVKE GPU site composite**, the five NVKE family Definitions and the GB200 AICR bundle
+The committed `nvkr-dev.yml` runs the **66-output NVKE GPU site composite**, the four NVKE family Definitions and the GB200 AICR bundle
 together, including native AMD64/ARM64 plain and public-bootstrap FDE disks for Ubuntu 26.04 and 24.04, SBOM
 attestation, per-output publication, cosign signing, verification and finalization. Its generator and helper come from the dispatched branch. The separate
 `inputs/environments/github-development.yaml` selects development credentials, protected environments,
@@ -549,9 +551,13 @@ NVKR_TEST_DISK_EVIDENCE_RUNTIME=1 go test -race ./pkg/nvkr/factory \
 An opted-in run fails on inadequate capacity rather than skipping its positive case. It checks public
 owner/receipt/export boundaries, without executing Docker, Packer, guestfish, Syft or a real NVKE image.
 
-The independent Debian inspector API regression requires native Linux amd64 or arm64. Use the Syft
-v1.51.1 archive pins and executable measurement procedure in
-[`toolchains/nvkr-disk-inspect`](toolchains/nvkr-disk-inspect/README.md) as the source for the selected tools.
+The independent Debian inspector API regression requires native Linux amd64 or arm64.
+For the catalog's Syft v1.57.2, use the matching `syft-amd64` or `syft-arm64` entry in
+[`inputs/catalogs/tools/disk-inspector/pins.lock.yaml`](inputs/catalogs/tools/disk-inspector/pins.lock.yaml):
+`archiveDigest` authenticates the downloaded archive and `executableDigest` authenticates the extracted
+`syft` executable. The separate diagnostic appliance source in
+[`toolchains/nvkr-disk-inspect`](toolchains/nvkr-disk-inspect/README.md) still selects Syft v1.57.1;
+its executable measurement procedure applies to the bytes actually installed in that runtime.
 Export `NVKR_SBOM_SCANNER` with the selected Syft executable path and `NVKR_SBOM_SCANNER_DIGEST` with
 its measured `sha256:` executable digest. `NVKR_SBOM_PACKAGE_READER_DIGEST` must match the actual
 `/usr/bin/dpkg-deb` executable in the test runtime, not a compressed archive hash. The diagnostic toolchain
@@ -571,7 +577,9 @@ inventory, under the selected Syft version. It does not test corrupted payload m
 is rejected by dependency SBOM attachment and serialized BOM validation. Factory callers retain the ordinary
 dependency API; no maintained factory output invokes this separate diagnostic. This is not delivered-package
 inspection, payload dependency coverage, installation, signing or publication.
-See [the dependency SBOM reference](docs/dependency-sboms.md). Native amd64 execution
+See [the dependency SBOM reference](docs/dependency-sboms.md). A
+[Linux ARM64 review run](https://github.com/dsx-ai-factory/nvkr/pull/698#discussion_r4796653218)
+reports this regression passing with Syft v1.57.2 and `dpkg-deb`; native amd64 execution
 has not been recorded. Rerun the opt-in regression when changing either the factory catalog Syft pin or the
 Syft pin in `toolchains/nvkr-disk-inspect`; record which selected native executable was exercised.
 

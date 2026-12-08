@@ -1,7 +1,7 @@
 # ADR-34 — Management-cluster bundle inputs
 
 - **Decision status:** Accepted design (2026-12-02), management-cluster bundles with in-Run toolchains under [#615](https://github.com/dsx-ai-factory/nvkr/issues/615).
-- **Implementation maturity:** Authored input capture and staging, inventory production, binding name/kind checks and ordinary composite outputs are implemented. The Run-built runtime route is implemented; [runtime evidence](https://github.com/dsx-ai-factory/nvkr/pull/651) records its execution scope.
+- **Implementation maturity:** Native runtime binding, acquired image indexes, authored input capture and staging, inventory production, binding name/kind checks and ordinary composite outputs are implemented. Exact two-platform inventory admission remains a design requirement. The [runtime evidence](https://github.com/dsx-ai-factory/nvkr/pull/651) records its execution scope.
 - **Acceptance-test maturity:** Required cases below are not executed evidence. No management bundle, hosted Run or install is recorded by this decision.
 - **Deciders:** njhensley
 - **Index:** ADR-34 in the consolidated NVKR ADR set.
@@ -11,8 +11,9 @@
 ## Context
 
 Management bundles need product-owned AICR recipes and configs alongside exact references to charts and images
-packaged by the same Run. Authored capture and nested regular-file staging extend pinned-tool
-producers with an authenticated input tree. The inventory is an in-process file producer following
+packaged by the same Run. Before this extension, pinned-tool producers accepted regular-file materials but
+could not consume an authored data tree or a material placed inside it. Authored capture and nested file
+staging are now implemented and contract-tested. The inventory is an in-process file producer following
 sibling packaging. This decision defines the input contract; the owning ADRs define selection,
 membership, publication and composite declarations.
 
@@ -49,9 +50,9 @@ and size or count overflow fail before work. Bounds must be explicit in the impl
 contract tests; this decision does not grant an unbounded directory reader.
 
 The compiler records a sorted manifest of normalized relative path, size, normalized executable mode and SHA-256 of
-each file's exact bytes. Directory entries include their path, entry type and normalized mode, including
-empty directories; adding or removing an empty directory changes the manifest. The canonical manifest is
-an input to the producer's typed `nvkr.build` identity
+each file's exact bytes. Directory entries record normalized relative path, entry type and normalized mode,
+including empty directories; file entries carry their entry type as well. Adding or removing an empty
+directory changes the manifest. The canonical manifest is an input to the producer's typed `nvkr.build` identity
 under ADR-01/02. Raw SHA-256 identifies only a file's bytes. It does not replace the structured identity or
 authenticate a caller's manifest. A path, executable-bit or byte change changes the Build Digest; host paths and read
 times do not enter it. Files normalize to 0444 or 0555 according to executable bits, directories to 0555;
@@ -156,11 +157,15 @@ match its canonical tar envelope. Missing consumer-input evidence, different byt
 output fails verification; matching Build Digests alone is insufficient. This is publication verification
 in the `pipeline-attested` lane, not admission of the deferred qualified-execution lane.
 
-The effective composite's selected SBOM tool applies to these file producers too. Current file-payload
-inspection returns `engine-capability`; management production remains blocked until the evidence owner
-admits exact file-payload inspection and binds its evidence to each named producer result. An implementation
-must supply that evidence or refuse the route before work. Omitting the selected scanner or relabeling a
-file as an archive is not a fallback. The final bundle's file inventory does not replace producer evidence.
+The effective composite's selected SBOM tool applies to these file producers too. The evidence owner
+admits exact file-payload inspection with the pinned Syft executable and binds its evidence to each named
+producer result. The `syft-file-payload/v1` method records the exact file subject and scanner digest;
+a successful scan may report zero discovered packages. That result records scanner execution, not a claim
+that the file has no dependencies. Publication requires this method and the selected scanner pin for each
+file producer. Unsupported inspection refuses the route before work. Omitting the selected scanner or
+relabeling a file as an archive is not a fallback. The final bundle's file inventory does not replace
+producer evidence. Contract tests and the native AMD64/ARM64 scanner test do not establish management
+rendering, signing, publication-service or installation acceptance.
 
 Any output whose closure contains `release-inventory` requires publication, computed from the closure.
 Build-only Runs and development attempt relocation fail admission with `engine-capability` before work.
@@ -236,10 +241,11 @@ identity. Networked vendoring, alternate builders and prebuilt image overrides a
 
 An inventory image reference is one architecture-neutral OCI image-index digest covering the required
 `linux/amd64` and `linux/arm64` children. It retains both native subjects and evidence; it must not substitute
-the renderer's native child digest. An acquired image pair needs admitted aggregate packaging before this
-contract can be exercised. Planning refuses a named single-platform image where this inventory requires an
-index, before execution. Inventory production authenticates the packaged index and both required native
-children and their evidence; a missing child or evidence prevents inventory and bundle production.
+the renderer's native child digest. Acquired image-index packaging authenticates both native results
+and preserves their pinned child manifests. The management inventory contract additionally requires
+planning to refuse a named single-platform image before execution, and inventory production to authenticate
+the packaged index, both required native children and their evidence. Missing children or evidence must
+prevent inventory and bundle production; the platform admission requirement remains unimplemented.
 Neither one native test nor an emulated run establishes both-architecture support.
 
 For Temporal chart 0.74.0 only, njhensley accepted a temporary exception on 2026-12-03:

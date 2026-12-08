@@ -7,6 +7,7 @@ payloads plus their producer records. The implementation is selected by artifact
 | Artifact | Discovery | Scope |
 |---|---|---|
 | CLI executable | Syft reads compiled binary metadata | Embedded Go modules and other recognizable binary packages |
+| Artifact kind `file`, including executables from pinned-tool producers | Catalog-pinned Syft scans the exact file bytes | `syft-file-payload/v1`: discovered packages bound to the file digest and scanner executable pin; zero discovered packages is permitted |
 | OCI image export | Syft reads the final image filesystem | Installed OS packages and recognizable application dependencies |
 | Helm source archive | NVKR reads standard chart metadata | Source-build stage: bundled charts and declared chart dependencies/locks |
 | Bound Helm package | NVKR re-inspects the final archive after image binding | Packaging stage: chart declarations/references in the exact delivered bytes |
@@ -14,7 +15,7 @@ payloads plus their producer records. The implementation is selected by artifact
 | Original Debian package output | Pinned package reader exports the held payload and the offline scanner inspects it under the selected native profile | Exact raw package subject, platform and tool-bound payload inventory; no installation or runtime claim |
 | Plain QCOW2 disk | Pinned offline libguestfs inspector reads the installed Debian package database | `installed-packages-v1`: names, versions, architectures and deb purls bound to the final disk digest; no file integrity or material correspondence claim |
 | LUKS2 disk | Original held producer and material observations | Explicit `build-provenance-v1` override; no installed inventory or pre-encryption handoff |
-| Separate Debian archive metadata diagnostic | `InspectDebianArchiveMetadata` uses Syft v1.51.1 with the fixed private name `subject.deb`, independent of the caller's filename | Package identity only; `syft-debian-archive-metadata/v1` is rejected by dependency SBOM attachment and serialized BOM validation; no maintained factory output invokes this diagnostic |
+| Separate Debian archive metadata diagnostic | `InspectDebianArchiveMetadata` uses the selected Syft executable with the fixed private name `subject.deb`, independent of the caller's filename | Package identity only; `syft-debian-archive-metadata/v1` is rejected by dependency SBOM attachment and serialized BOM validation; no maintained factory output invokes this diagnostic |
 
 Ordinary `InspectDependencies` and held-only `InspectHeldDependencies` retain hint-free host-file scanning;
 factory callers use those dependency APIs. The separate diagnostic's private `.deb` discovery hint supplies
@@ -29,7 +30,9 @@ the output retains declaration-only composition evidence. Neither route proves i
 The scanner executable is authenticated before use. Subject bytes must match the producer digest. Its output
 is normalized into CycloneDX 1.5: deterministic identities/order, package URLs, versions and artifact dependency
 edges. File-location records are excluded from dependency counts. Missing versions remain unknown. Missing
-inputs, substituted bytes/tools, scanner failures and empty inventories are errors, not successful empty SBOMs.
+inputs, substituted bytes/tools and scanner failures are errors. Empty inventories are errors except for a
+successful `syft-file-payload/v1` scan: zero discovered packages does not claim that the file has no dependencies.
+File payloads use a fixed private filename, which can prevent filename-based discovery.
 
 Helm dependency inspection reads standard `Chart.yaml`/`Chart.lock` files.
 It reads version declarations directly and never executes shell scripts. External charts

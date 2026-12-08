@@ -17,6 +17,10 @@ need not reject a name that storage cannot represent: generation refuses parent 
 characters and other unsafe path spellings with `NVKR-E-PIPELINE-DRIFT`. It does not normalize names.
 Uppercase letters and safe nested names are permitted. See the [tree layout](https://github.com/dsx-ai-factory/nvkr/blob/main/docs/generated-plan-tree.md).
 
+`catalog pin-artifacts --platform linux/amd64 --platform linux/arm64` selects the exact declared
+platform set. The deprecated `--arch` form still takes bare architectures; do not mix the two flags.
+Catalog list filters `--platform` and `--output-type` each take one value; repeats are errors.
+
 ## Author declarations; generate pins
 
 The catalog has two files:
@@ -96,6 +100,20 @@ roles. Sharing a repository URL does not create a pin-set relationship or guaran
 Keep coordinated source roles aligned through a reviewed complete-lock update. A derived member uses
 `pinnedBy` only when its owner explicitly maps an upstream version file to that member. See
 [catalog maintenance](catalog-maintenance.md) and [the pin-set example](generic-pin-set-example.md).
+
+A Git source that includes submodule contents declares every gitlink in `submodules`, mapping its relative
+path to a separately declared and locked source. Without preparation, ordinary sources omit absent or empty
+gitlink paths, record and warn about the omissions, and refuse populated gitlinks. Nested submodules repeat
+the inclusion declaration on their immediate parent.
+The selected child commit must match the gitlink; the repository must match the pinned `.gitmodules` URL.
+Upstream branch labels do not select revisions. Hosted child acquisition uses public repositories only.
+
+Source-level `patches: [{name: patches/fix.patch, sha256: "sha256:…"}]` use the same file-and-digest form
+as component patches, but run before source closure hashing. Source preparation cannot be combined with a
+vendor command or imported from a catalog fragment. The [NICo catalog](https://github.com/dsx-ai-factory/nvkr/blob/main/inputs/catalogs/nico/registry.yaml)
+demonstrates pinned nested sources. Its upstream symlinks are preserved as exact link text without following
+their targets; no source patch is needed. Every source bump must retain matching child pins and, where
+declared, patch bytes.
 
 ## Choose components for an output
 
@@ -404,6 +422,13 @@ records the remaining limits.
 
 ## Management-bundle inputs
 
+The [management-cluster catalog](https://github.com/dsx-ai-factory/nvkr/blob/main/inputs/catalogs/management-clusters/README.md)
+contains a shared AICR tree with the `site-capnico` config. Its explicit native
+producers emit an inventory, a resolved recipe file and an architecture-neutral
+OCI bundle. Definitions bind the runtime as a Run-built internal tool. The
+catalog guide describes matching inventory, credentials and fixture checks;
+seed content awaits the PostgreSQL choice in issue 622.
+
 [ADR-34](https://github.com/dsx-ai-factory/nvkr/blob/main/docs/adr/0034-management-cluster-bundle-inputs.md)
 defines management-bundle inputs. Pinned-tool producers accept `files: [recipes, configs/site.yaml]`
 and resolve `{{.File "recipes"}}` or `{{.File "configs/site.yaml"}}` under `/nvkr/inputs/files/`.
@@ -478,8 +503,8 @@ versionStamp:
   NVKECTL_DATE: '{{.Date}}'
 ```
 
-These are build inputs, not labels added after the build. For the pinned tag `v0.23.0`,
-`.ModuleTag` is `v0.23.0`; `.Version` is `0.23.0`.
+These are build inputs, not labels added after the build. For the pinned tag `v0.24.0`,
+`.ModuleTag` is `v0.24.0`; `.Version` is `0.24.0`.
 
 For new source-derived environment names, use the opt-in `sourceMetadata` namespace instead of adding
 component-specific names to NVKR's environment allowlist:

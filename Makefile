@@ -107,6 +107,7 @@ shellcheck: ## Check executable shell surfaces for warning-or-higher defects.
 	@set -e; for spec in \
 	 bash:inputs/catalogs/accelerated-clusters/scripts/build-nvke-bundle.sh.tmpl \
 	 bash:inputs/catalogs/node-images/scripts/build-nvke-cni-ovn.sh.tmpl \
+	 bash:inputs/catalogs/node-images/scripts/build-nvke-kubeadm-distro.sh.tmpl \
 	 bash:inputs/catalogs/ovn/nvidia/scripts/build-nvke-cni-ovn.sh.tmpl \
 	 bash:inputs/catalogs/ovn/upstream/scripts/build-nvke-cni-ovn.sh.tmpl \
 	 sh:inputs/catalogs/nvsentinel/scripts/build-go-image.sh.tmpl \
@@ -328,6 +329,10 @@ workflows-check: workflow-generator producer-overlays-check catalog-refresh-chec
 	bin/nvkr-exec definition pin --check --definition $(NVKE_RELEASE)
 	bash scripts/generate-maintained.sh --check $(PROJECTION_PILOT_FLAG)
 
+.PHONY: plan-index-check
+plan-index-check: workflow-generator ## Reconstruct descriptive Plan-store navigation; optionally retain PLAN_INDEX_OUTPUT.
+	bash scripts/check-plan-index.sh
+
 .PHONY: producer-overlays-check producer-overlays-generate
 producer-overlays-check: workflow-generator ## Check configured producer copies and predecessor bindings.
 	bin/nvkr-exec catalog regenerate-overlays --overlay-inputs inputs/policies/ovn-producer-overlays.json --check
@@ -403,7 +408,7 @@ check: go-version-check fmt-check definitions-location-check license-header-chec
 # merge gate runs. CodeQL and the DCO App run only on GitHub.
 # Checks needing extra tools or network access run before the long test suite.
 CI_CHECKS := fmt-check definitions-location-check license-header-check shellcheck actionlint test-workflow-scripts \
-	management-catalog-check notices-check workflows-check docs-check vet test-ci-tools build lint vulncheck test demo-hello demo-check test-boot-s3
+	management-catalog-check notices-check workflows-check plan-index-check docs-check vet test-ci-tools build lint vulncheck test demo-hello demo-check test-boot-s3 test-file-sbom
 
 # Native Linux prepares authenticated diagnostic inputs. A standalone caller can
 # provide matching AICR and chart archives for its host; this does not prove a Run.
@@ -441,9 +446,34 @@ e2e-quick: export GOFLAGS := -p=2
 e2e-quick: build ## Build, publish, recover and smoke hello; unsigned qualification (Docker or CONTAINER_RUNTIME=podman).
 	go run ./internal/quicke2e
 
+.PHONY: e2e-local-publication
+e2e-local-publication: export GOMAXPROCS := 2
+e2e-local-publication: export GOFLAGS := -p=2
+e2e-local-publication: build ## Publish hello under the local publication profile: ephemeral-key signing, a throwaway TLS S3 copy and local-lane verification (Linux AMD64, Docker).
+	go run ./internal/quicke2e local-publication
+
+.PHONY: e2e-local-boot
+e2e-local-boot: export GOMAXPROCS := 2
+e2e-local-boot: export GOFLAGS := -p=2
+# A static build makes the Run's contained helper a copy of the tagged binary; a
+# source-built helper would drop the tag and refuse the mock Plan.
+e2e-local-boot: export CGO_ENABLED := 0
+e2e-local-boot: go-version-check ## Selective boot under the local publication profile with the TEST-ONLY mock disk build (nvkrbootmock; Linux AMD64, Docker).
+	go test -tags nvkrbootmock ./pkg/nvkr/definition ./pkg/nvkr/factory -run 'DiskEvidenceOutsideARC|InstalledPackageEvidence|LocalBootMock' -count=1
+	go build -tags nvkrbootmock -o bin/nvkr-bootmock ./cmd/nvkr
+	go run -tags nvkrbootmock ./internal/quicke2e local-boot
+
 .PHONY: test-boot-s3
 test-boot-s3: go-version-check ## Publish and S3-only verify selected boot assets against a throwaway SeaweedFS (Docker).
 	bash scripts/boot-s3-harness.sh test
+
+.PHONY: test-file-sbom
+test-file-sbom: go-version-check ## Scan file payloads with catalog-pinned Syft (native Linux AMD64 or ARM64, network).
+	@if [ "$$(uname -s)" != Linux ]; then \
+		echo 'SKIP test-file-sbom: held scanner execution requires native Linux AMD64 or ARM64; hosted CI exercises both.'; \
+	else \
+		NVKR_TEST_FILE_SBOM=1 go test ./pkg/nvkr/sbom ./pkg/nvkr/factory -p 1 -run 'TestFilePayload' -count=1 -timeout=5m; \
+	fi
 
 .PHONY: test-gitlab-docker
 test-gitlab-docker: go-version-check ## Run the real, owned GitLab server/Runner nvkectl integration (Docker, 12 GiB RAM).
