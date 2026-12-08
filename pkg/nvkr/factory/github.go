@@ -109,9 +109,7 @@ func renderGitHub(ctx context.Context, plan *Plan, validate bool) (*GeneratedBun
 			bundle.Files[path] = raw
 		}
 		bundle.Files[bundle.WorkflowPath] = entry
-		if err := addGitHubScriptIndex(plan, bundle.Files); err != nil {
-			return nil, err
-		}
+		addGitHubNavigationHeader(bundle.Files)
 		data := bundle.githubActionData
 		bundle = newGeneratedBundle(EngineGitHub, githubLayoutFor(plan), bundle.Files, bundle.PlanDigest)
 		bundle.githubActionData = data
@@ -565,9 +563,7 @@ func renderGitHubFlat(ctx context.Context, plan *Plan, validate bool) (*Generate
 		}
 	}
 	files[layout.workflowPath] = append([]byte(nil), workflow...)
-	if err := addGitHubScriptIndex(plan, files); err != nil {
-		return nil, err
-	}
+	addGitHubNavigationHeader(files)
 	if !plan.Environment.GitHubExecutionPartitions {
 		if err := validateGitHubWorkflowSize(files[layout.workflowPath]); err != nil {
 			return nil, err
@@ -763,7 +759,7 @@ func githubRuntimeInputPaths() []string {
 }
 
 func githubRuntimeGenerationCommand(plan *Plan) string {
-	command := strings.TrimSuffix(generationCommand(plan, EngineGitHub), " --check") + " --runtime"
+	command := strings.TrimSuffix(generationCommand(plan, EngineGitHub), " --check") + " --runtime-plan"
 	if plan.Environment.GitHubRuntimeSource != nil {
 		command += ` --source-commit "$NVKR_RUNTIME_SOURCE_COMMIT"`
 	}

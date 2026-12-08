@@ -39,6 +39,15 @@ components:
         none: true
       image: registry.k8s.io/conformance@sha256:5f1834bee8c1ebea061b46a567de66975e028cfe4476ca8b9226654c9338a11d
     source: kubernetes-conformance-images-1.36
+  conformance-image-1-37:
+    outputType: oci-image
+    platforms:
+    - linux/arm64
+    prebuilt:
+      evidence:
+        none: true
+      image: registry.k8s.io/conformance@sha256:d503a15722ea23662c482b72ce01ee6e9efec1e8b9c2d3834aa0c51bb2d0832a
+    source: kubernetes-conformance-images-1.37
   hydrophone:
     artifactPath: nvkr-output/hydrophone
     buildCommand:
@@ -80,8 +89,8 @@ sources:
   hydrophone:
     repo: https://github.com/kubernetes-sigs/hydrophone
     toolchainImagesByArch:
-      amd64: docker.io/library/golang@sha256:2d658507a011f1eadc0114d7a421b312b2e77d9042a24036a26e267cc9231677
-      arm64: docker.io/library/golang@sha256:a83e961ad968e2e7abc2a59554e356f00c2a270a15fbb39f2c84a4caf13be9c3
+      amd64: docker.io/library/golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5
+      arm64: docker.io/library/golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5
     vendorCommand:
     - bash
     - -euc
@@ -100,7 +109,7 @@ sources:
     constraint: 1.36.3
     repo: https://github.com/kubernetes/kubernetes
     toolchainImagesByArch:
-      arm64: docker.io/library/golang@sha256:a83e961ad968e2e7abc2a59554e356f00c2a270a15fbb39f2c84a4caf13be9c3
+      arm64: docker.io/library/golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5
     vendorCommand:
     - bash
     - -euc
@@ -117,7 +126,7 @@ sources:
     constraint: 1.34.12
     repo: https://github.com/kubernetes/kubernetes
     toolchainImagesByArch:
-      arm64: docker.io/library/golang@sha256:a83e961ad968e2e7abc2a59554e356f00c2a270a15fbb39f2c84a4caf13be9c3
+      arm64: docker.io/library/golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5
     vendorCommand:
     - bash
     - -euc
@@ -135,4 +144,7 @@ sources:
     repo: https://github.com/kubernetes/kubernetes
   kubernetes-conformance-images-1.36:
     constraint: 1.36.3
+    repo: https://github.com/kubernetes/kubernetes
+  kubernetes-conformance-images-1.37:
+    constraint: 1.37.2
     repo: https://github.com/kubernetes/kubernetes

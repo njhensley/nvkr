@@ -65,8 +65,7 @@ matching 1.36.3 suite image and tools.
 
 Site installation adds a controller startup probe through the source installer's
 Helm extension point so migrations can finish before HTTP liveness checks start.
-Its allowance follows the remaining operation budget; see the
-[implementation and evidence limits](adr/reconciliation/local-arm64-demo-presentation.md#local-arm64-demo-presentation).
+Its allowance follows the remaining operation budget.
 
 The native path remains a local diagnostic.
 Ordinary `build` and `e2e` select the host-matched Definition and Environment
@@ -88,8 +87,7 @@ creation. An ordinary Run without those outputs is rejected at admission.
 Local qualification retains its separate ARM64 evidence lane. Architecture contract tests and Plan compilation do not
 establish a completed AMD64 KVM deployment.
 A complete fresh Mac/Linux build, deployment and cleanup result has not yet been
-established for this candidate. See [current implementation and evidence](adr/reconciliation/README.md)
-and [remaining source-build gaps](full-nvke-source-build.md).
+established for this candidate. See [remaining source-build gaps](full-nvke-source-build.md).
 
 ## 1. Choose your Linux execution host
 
@@ -476,7 +474,7 @@ for the exact source and dependency transformations.
 
 Conformance requires exactly one Ready control plane and two Ready schedulable
 workers in one worker pool. The per-node host cloud-init gate checks all three;
-OVN must have one selected node pod on each. After workload/DNS success, the demo calls `nvkr validate` against that same tenant. It binds the observed OVN image to the
+OVN must have one selected node pod on each. After workload/DNS success, the demo calls `nvkr test` against that same tenant. It binds the observed OVN image to the
 held artifact and checks before/after deployment identities. Original JUnit is
 retained under `runtime/conformance`; `runtime/conformance-output.json` describes
 the capture. Run capture uses a private `runtime/conformance-tmp` directory on
@@ -942,19 +940,19 @@ ARM64 integrated acceptance of the reduced helper remain externally unverified.
 The SPIRE package and shared OS source use merged NVKE commit
 [`643e5eb7`](https://github.com/dsx-ai-factory/nvke/commit/643e5eb773a5d9834564089461403e1c16f37b64)
 and tree `d6a2a3af5ac4cced018a17663bfeb0b02601413e`. These are exact commit pins,
-not a new release tag. Other NVKE product sources retain `v0.23.0` at commit
-[`2cfd0008`](https://github.com/dsx-ai-factory/nvke/commit/2cfd00081b468d85a4894ec17e9deac13c9d8169).
+not a new release tag. Other NVKE product sources select `v0.24.0` at commit
+[`bf25577b`](https://github.com/dsx-ai-factory/nvke/commit/bf25577b9f24e0f964f7fd8e449304270708e11e).
 Explicitly frozen local/TCG overlay producers keep their recorded source revisions.
 NVKR verifies each pinned commit and tree; NVIDIA OVN retains its separate pin.
 
 | Part | Selected source | Owning input |
 | --- | --- | --- |
-| Native host CLI, installer and NICoSim | `v0.23.0` / `2cfd0008` | [Shared tools lock](../inputs/catalogs/tools/pins.lock.yaml) |
-| Site CLI/controller/charts and provisioned provider | `v0.23.0` / `2cfd0008` | [Native site lock](../inputs/catalogs/nvke/pins.lock.yaml) |
+| Native host CLI, installer and NICoSim | `v0.24.0` / `bf25577b` | [Shared tools lock](../inputs/catalogs/tools/pins.lock.yaml) |
+| Site CLI/controller/charts and provisioned provider | `v0.24.0` / `bf25577b` | [Native site lock](../inputs/catalogs/nvke/pins.lock.yaml) |
 | Shared OS, agent and image-input sources | exact commit `643e5eb7` | [Shared OS lock](../inputs/catalogs/node-images/pins.lock.yaml) |
-| Kubeadm and other NVKE package sources | `v0.23.0` / `2cfd0008` | [Shared OS lock](../inputs/catalogs/node-images/pins.lock.yaml) |
+| Kubeadm and other NVKE package sources | `v0.24.0` / `bf25577b` | [Shared OS lock](../inputs/catalogs/node-images/pins.lock.yaml) |
 | Frozen local/TCG producer overrides | recorded per producer | [Overlay maintenance inputs](../inputs/policies/ovn-producer-overlays.json) |
-| Profiles and runbooks | `v0.23.0` / `2cfd0008` | [Native profiles lock](../inputs/catalogs/nvke/pins.lock.yaml) |
+| Profiles and runbooks | `v0.24.0` / `bf25577b` | [Native profiles lock](../inputs/catalogs/nvke/pins.lock.yaml) |
 | SPIRE/TPM/IMDS agent packaging | exact commit `643e5eb7` | [Shared OS lock](../inputs/catalogs/node-images/pins.lock.yaml) |
 | NVIDIA OVN image/chart | [`8af51273`](https://github.com/dsx-ai-factory/ovn-kubernetes/commit/8af51273d52dfa07454435d18d37230e582d797a), 2.4.2 | [Native NVIDIA overlay](../inputs/catalogs/node-images/variants/native-nvidia.json) |
 
@@ -964,13 +962,11 @@ pins public SPIRE 1.14.1 and TPM plugin 1.9.0 archives. The NVKR adapter request
 revision `1.14.1+tpm1.9.0-5` with the source-built WLI v1.15.0 IMDS material and
 verifies the packaged executable's bytes and mode 0755. The selected NVKE source
 accepts that optional input; real package execution remains separate from these
-pins and contract tests. See the [source selection and evidence scope](adr/reconciliation/adr-22.md#nvidia-workload-identity-agent).
+pins and contract tests.
 Tenant nodes use join-token attestation and the site uses TPM. This wiring does
 not change those defaults or establish real IMDS attestation acceptance.
 
-The [implementation and evidence ledger](adr/reconciliation/local-arm64-demo-presentation.md#local-arm64-demo-presentation)
-owns the exact Ubuntu conformance result, completed cleanup, failed Mac attempt
-and limits of each recorded revision. Earlier retained-artifact diagnostics used
+Earlier retained-artifact diagnostics used
 a two-node tenant and do not establish the current four-guest conformance topology.
 
 `bin/nvkr definition inspect --definition <path>` prints each Definition's exact

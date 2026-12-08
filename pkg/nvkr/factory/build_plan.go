@@ -65,11 +65,7 @@ func compileBuildGraphWithInventories(resolved *buildgraph.Resolved, environment
 	if err != nil {
 		return nil, e.Wrap(e.CodeEngineCapability, err, "VM build cannot select an execution host")
 	}
-	var selectedRuntimes map[string]ir.RuntimeProducer
-	if len(runtimes) == 1 {
-		selectedRuntimes = runtimes[0]
-	}
-	graph, err := buildgraph.CompileWithInventories(resolved, vmHosts, inventories, selectedRuntimes)
+	graph, err := buildgraph.CompileWithInventories(resolved, vmHosts, inventories, runtimes...)
 	if err != nil {
 		return nil, err
 	}
