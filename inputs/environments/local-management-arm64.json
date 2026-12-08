@@ -3,7 +3,7 @@
   "kind": "Environment",
   "metadata": {
     "name": "management-local-arm64",
-    "description": "Integration preflight fixture for slice 624; actual publication requires a local signing policy. The inherited GitHub identity is not local execution evidence."
+    "description": "Integration glue for slice 624: native ARM64 local publication with a task-specific ephemeral public key."
   },
   "runtime": {
     "runtime": "docker",
@@ -21,13 +21,18 @@
   "utilityContainer": "busybox@sha256:a4b7bbbb14a7e50bec3f6cbc4e2560c9b6792a7ae7062637bdfc25793817d4ff",
   "utilityPlatform": "linux/arm64",
   "signing": {
-    "identity": "^https://github\\.com/dsx-ai-factory/nvkr/\\.github/workflows/nvkr-dev\\.yml@refs/heads/[^[:space:]]+$",
-    "issuer": "https://token.actions.githubusercontent.com",
-    "mode": "cosign"
+    "mode": "cosign",
+    "identity": "^https://nvkr\\.dev/signers/local-ephemeral-key/v1$",
+    "issuer": "https://nvkr.dev/local"
   },
   "publication": {
     "anonymous": true,
     "mode": "per-output-v1",
-    "repositoryPrefix": "localhost:5000/management-e2e"
+    "repositoryPrefix": "127.0.0.1:5000/management-e2e",
+    "plainHTTP": true
+  },
+  "localPublication": {
+    "signer": "ephemeral-key",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESAxI6TaQWMyuYesg9so9FtnnRumX\nOpiPY+fiZbaB1XSA3I5+r6s3NzZ6alALSO48A7GfsjoxU84MhBU3VYk4BA==\n-----END PUBLIC KEY-----\n"
   }
 }

@@ -1,6 +1,6 @@
 {
   "buildDigest": "sha256:7352f0369df7e8515ff84dd72d2ce3b2053684c1db125931b631d35b8b913b37",
-  "catalogDigest": "sha256:558e4a7e57e8c5944ca7898d7e0c38b344b658d3d21fae51368ac60864051841",
+  "catalogDigest": "sha256:46b55d12dc5dae7bd1fb7fb4b7b62055c66a481be791ec5983b66de72309251b",
   "components": [
     "nvkectl-module-tags"
   ],
