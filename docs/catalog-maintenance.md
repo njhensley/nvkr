@@ -83,15 +83,15 @@ Refresh documentation that names the current chart version.
 
 Moving `nvke-provisioned-provider` does not move `nvke-deployment-selection`. If the seed
 chart's default image digest is unchanged, skip to overlay and Run regeneration below.
-If it changes, compare `image.digest` in NVKE's `controller/deploy/charts/postgresql/values.yaml`
+If it changes, build `bin/nvkr-exec` with `make workflow-generator` for the pin commands below.
+Compare `image.digest` in NVKE's `controller/deploy/charts/postgresql/values.yaml`
 at the `nvke-provisioned-provider` commit in `inputs/catalogs/nvke/pins.lock.yaml` and the
 `nvke-deployment-selection` commit in `inputs/catalogs/runtime-dependencies/pins.lock.yaml`.
-`catalog pin-artifacts` resolves the authored image reference; it does not check NVKE's values.
-Build `bin/nvkr-exec` with `make workflow-generator` for the pin commands below.
 If the digests match, keep the existing source and skip directly to the recipe and image
 reference update.
 
-Otherwise, select a reviewed NVKE commit whose `image.digest` in that file matches the chart's. In
+Otherwise, select a reviewed NVKE commit whose `image.digest` in that file matches the
+packaged chart's default. In
 `inputs/catalogs/runtime-dependencies/registry.yaml`, add `sources.nvke-seed-selection`
 with only `repo: https://github.com/dsx-ai-factory/nvke`, following `nvke-provisioned-provider`
 in `inputs/catalogs/nvke/registry.yaml`. Set only `components.seed-postgresql-image.source`
@@ -114,7 +114,8 @@ lock tag matches the source pin's tag.
 Update the `seed-postgresql-chart` recipe digest in `inputs/catalogs/nvke/registry.yaml` and
 the `seed-postgresql-image` reference in `inputs/catalogs/runtime-dependencies/registry.yaml`
 together. A digest change alone does not change the chart version.
-Regenerate the artifact lock using the selected source pin:
+Regenerate the artifact lock using the selected source pin. `catalog pin-artifacts`
+resolves the authored image reference; it does not check NVKE's values:
 
 ```sh
 bin/nvkr-exec catalog pin-artifacts --catalog inputs/catalogs/runtime-dependencies seed-postgresql-image
