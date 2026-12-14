@@ -166,6 +166,31 @@ test-workflow-scripts: ## Test the triage and PR-metadata workflow scripts (need
 test: ## Fast default tests for CI and agents (no extended fixtures or instrumentation).
 	go test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) $(PKG)
 
+# Set TEST_INPUTS_BASE to limit the check to branches that change inputs or locks.
+# Match literal paths and filepath.Join components outside the opt-in integration
+# suite. A temporary workspace includes nested modules such as demos/nvke.
+.PHONY: test-inputs
+test-inputs: SHELL := /bin/bash
+test-inputs: ## Run input-consuming test packages sequentially without cached results.
+	@set -efo pipefail; \
+	if [ -n "$${TEST_INPUTS_BASE:-}" ]; then \
+		changed=$$(git diff --name-only --no-renames "$$TEST_INPUTS_BASE...HEAD" -- \
+			inputs/ toolchains/ '*.lock' '*.lock.*' '*-lock.json' '*-lock.yaml' 'go.sum' 'go.work.sum'); \
+		[ -n "$$changed" ] || exit 0; \
+	fi; \
+	IFS=$$'\n'; \
+	files=$$(git grep -lE 'inputs/|toolchains/|docs/examples/|Join\(.*"(inputs|toolchains)"|"docs",[[:space:]]*"examples"' -- '*_test.go'); \
+	packages=$$(git --literal-pathspecs grep -L '^//go:build integration$$' -- $$files \
+		| sed -E 's|^|./|; s|/[^/]+$$||' | LC_ALL=C sort -u); \
+	modules=$$(for dir in $$packages; do \
+		while [ "$$dir" != . ] && [ ! -f "$$dir/go.mod" ]; do dir=$${dir%/*}; done; \
+		echo "$$dir"; \
+	done | LC_ALL=C sort -u); \
+	work=$$(mktemp -d); trap 'rm -rf "$$work"' EXIT; \
+	export GOWORK="$$work/go.work"; \
+	go work init $$modules; \
+	go test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) -count=1 -p=1 $$packages
+
 .PHONY: ci-test-shard
 ci-test-shard: go-version-check ## Build the CI shard runner with direct signal handling.
 	go build -o bin/nvkr-ci-test-shard ./internal/citestshard
