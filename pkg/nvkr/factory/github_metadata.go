@@ -207,15 +207,16 @@ func snapshotGitHubMetadata(ctx context.Context, artifact Artifact, carrier stri
 }
 
 func validateGitHubMetadataFile(header *tar.Header, total int64) error {
+	// Quote and bound the archive-supplied path in CI diagnostics.
 	switch {
 	case header.Size <= 0:
-		return e.New(e.CodeVerifyFailed, "metadata file must have a positive size")
+		return e.New(e.CodeVerifyFailed, "metadata file %.256q must have a positive size (got %d bytes)", header.Name, header.Size)
 	case header.Size > cistore.MaxMetadataFileBytes:
-		return e.New(e.CodeVerifyFailed, "metadata file exceeds the %d MiB per-file limit", cistore.MaxMetadataFileBytes>>20)
+		return e.New(e.CodeVerifyFailed, "metadata file %.256q (%d bytes) exceeds the %d MiB per-file limit", header.Name, header.Size, cistore.MaxMetadataFileBytes>>20)
 	case total+header.Size > cistore.MaxMetadataTextBytes:
-		return e.New(e.CodeVerifyFailed, "metadata carrier exceeds the %d MiB total text limit", cistore.MaxMetadataTextBytes>>20)
+		return e.New(e.CodeVerifyFailed, "metadata carrier exceeds the %d MiB total text limit at %.256q (%d bytes total)", cistore.MaxMetadataTextBytes>>20, header.Name, total+header.Size)
 	case header.Mode != 0o644 && header.Mode != 0o600:
-		return e.New(e.CodeVerifyFailed, "metadata file mode must be 0644 or 0600")
+		return e.New(e.CodeVerifyFailed, "metadata file %.256q has mode %04o; expected 0644 or 0600", header.Name, header.Mode)
 	}
 	return nil
 }

@@ -314,6 +314,9 @@ allowed, the helper also checks earlier attempts of the same Run and selects the
 for each name. Public metadata is limited to 4,096 entries, 8 MiB per file, 64 MiB total text and
 128 MiB encoded JSON. For each acquisition selection, serialized records extracted from all candidate
 ZIPs, including unselected earlier attempts, must total at most 256 MiB.
+Each downloaded ZIP is limited to 129 MiB. Even a smaller ZIP can exceed the separate 1 MiB budget
+for footer and directory reads. [ADR-18](https://github.com/dsx-ai-factory/nvkr/blob/main/docs/adr/0018-pipeline-ir-and-ci-adapter-emission.md#3-helper-owned-isolation-and-narrowly-admitted-native-arc-disks)
+explains how repeated reads count against that budget.
 Oversized or invalid metadata fails closed. Metadata-only transfers need no registry token or package API
 checks. Private payload restoration follows its existing checks. The
 generator rejects larger bundles before writing them; signed development retries require a fresh complete Run.

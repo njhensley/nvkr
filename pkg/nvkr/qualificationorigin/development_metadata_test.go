@@ -6,7 +6,9 @@ package qualificationorigin
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -78,6 +80,45 @@ func TestDevelopmentMetadataRecoveryUsesExactProviderAndPlanSelection(t *testing
 			actual, err := os.ReadFile(filepath.Join(destination, root))
 			if err != nil || string(actual) != locator.Metadata.Entries[0].Text {
 				t.Fatalf("wrong restored bytes: %s, %v", actual, err)
+			}
+		})
+	}
+}
+
+func TestDevelopmentMetadataZIPCancellation(t *testing.T) {
+	const name = "nvkr-metadata-release"
+	// Keep footer reads away from the local header and payload start.
+	archive := handoffZIP(t, []zip.FileHeader{{Name: name + ".ci-locator.json", Method: zip.Store}}, bytes.Repeat([]byte("x"), 128<<10))
+	size := int64(len(archive))
+	z, err := zip.NewReader(bytes.NewReader(archive), size)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := z.File[0].DataOffset()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		phase  string
+		offset int64
+	}{
+		{"decoding", -1},
+		{"opening", 0},
+		{"reading", payload},
+	} {
+		t.Run(tc.phase, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			source := &handoffCountedReaderAt{reader: bytes.NewReader(archive), afterRead: func(offset int64) {
+				if tc.offset < 0 || offset == tc.offset {
+					cancel()
+				}
+			}}
+			var used uint64
+			locator, err := readDevelopmentLocator(ctx, source, size, name, &used)
+			assertCode(t, err, e.CodeTimeout)
+			if locator.Metadata != nil || !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), tc.phase) {
+				t.Fatalf("expected cancellation while %s with no metadata, got %v", tc.phase, err)
 			}
 		})
 	}

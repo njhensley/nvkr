@@ -64,16 +64,16 @@ func TestGitHubMetadataFileBounds(t *testing.T) {
 		size, mode, total int64
 		want              string
 	}{
-		{"empty", 0, 0o644, 0, "metadata file must have a positive size"},
-		{"negative", -1, 0o644, 0, "metadata file must have a positive size"},
-		{"oversized file", (8 << 20) + 1, 0o644, 0, "metadata file exceeds the 8 MiB per-file limit"},
-		{"oversized carrier", 1, 0o644, 64 << 20, "metadata carrier exceeds the 64 MiB total text limit"},
-		{"unsupported mode", 1, 0o664, 0, "metadata file mode must be 0644 or 0600"},
+		{"empty", 0, 0o644, 0, `metadata file "release/index.json" must have a positive size (got 0 bytes)`},
+		{"negative", -1, 0o644, 0, `metadata file "release/index.json" must have a positive size (got -1 bytes)`},
+		{"oversized file", (8 << 20) + 1, 0o644, 0, `metadata file "release/index.json" (8388609 bytes) exceeds the 8 MiB per-file limit`},
+		{"oversized carrier", 1, 0o644, 64 << 20, `metadata carrier exceeds the 64 MiB total text limit at "release/index.json" (67108865 bytes total)`},
+		{"unsupported mode", 1, 0o664, 0, `metadata file "release/index.json" has mode 0664; expected 0644 or 0600`},
 		{"release with guest SBOMs", 2 << 20, 0o644, 20 << 20, ""},
 		{"exact file and carrier limits", 8 << 20, 0o600, 56 << 20, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateGitHubMetadataFile(&tar.Header{Size: tc.size, Mode: tc.mode}, tc.total)
+			err := validateGitHubMetadataFile(&tar.Header{Name: "release/index.json", Size: tc.size, Mode: tc.mode}, tc.total)
 			if tc.want == "" {
 				if err != nil {
 					t.Fatal(err)
@@ -85,6 +85,15 @@ func TestGitHubMetadataFileBounds(t *testing.T) {
 				t.Fatalf("want verify-failed (exit 22) with %q, got %v", tc.want, err)
 			}
 		})
+	}
+}
+
+func TestGitHubMetadataDiagnosticBoundsMemberName(t *testing.T) {
+	header := &tar.Header{Name: "release/\n" + strings.Repeat("x", 300) + "suffix"}
+	err := validateGitHubMetadataFile(header, 0)
+	assertFactoryErrorCode(t, err, e.CodeVerifyFailed)
+	if !strings.Contains(err.Error(), `release/\n`) || strings.ContainsAny(err.Error(), "\r\n") || strings.Contains(err.Error(), "suffix") {
+		t.Fatalf("expected a quoted, bounded member name: %v", err)
 	}
 }
 

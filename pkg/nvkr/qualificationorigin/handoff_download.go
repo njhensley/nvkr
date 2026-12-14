@@ -253,7 +253,7 @@ func readQualificationHandoffArchive(ctx context.Context, archive io.ReaderAt, s
 	if size < 0 || size > maxQualificationArchiveBytes {
 		return nil, e.New(e.CodeVerifyFailed, "qualification archive exceeds its byte bound")
 	}
-	reader, err := boundedzip.NewReader(ctx, archive, size, boundedzip.MemberLimitsOnly)
+	reader, err := boundedzip.NewMemberLimitedReader(ctx, archive, size)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, e.Wrap(e.CodeTimeout, ctx.Err(), "qualification archive metadata decoding canceled")

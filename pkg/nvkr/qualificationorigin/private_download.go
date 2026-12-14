@@ -25,7 +25,7 @@ type privateArtifactDownload func(context.Context, cistore.Request, cistore.Loca
 // Its returned bytes remain descriptions; downstream signature and membership
 // verification still owns qualification authority.
 func (g *GitHub) resolvePrivateArtifact(ctx context.Context, require func() error, origin Description, name string, archive []byte, maxArchiveBytes int64, limits map[string]int64) (members map[string][]byte, recognized bool, resultErr error) {
-	reader, err := boundedzip.NewReader(ctx, bytes.NewReader(archive), int64(len(archive)), boundedzip.MemberLimitsOnly)
+	reader, err := boundedzip.NewMemberLimitedReader(ctx, bytes.NewReader(archive), int64(len(archive)))
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, false, e.Wrap(e.CodeTimeout, ctx.Err(), "private artifact locator decoding canceled")

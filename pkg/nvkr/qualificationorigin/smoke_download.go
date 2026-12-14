@@ -276,7 +276,7 @@ func readNativeSmokeArchive(ctx context.Context, archive io.ReaderAt, size int64
 	if size < 0 || size > maxNativeSmokeArchiveBytes {
 		return NativeSmokeArtifact{}, e.New(e.CodeVerifyFailed, "native smoke archive exceeds its byte bound")
 	}
-	reader, err := boundedzip.NewReader(ctx, archive, size, boundedzip.MemberLimitsOnly)
+	reader, err := boundedzip.NewMemberLimitedReader(ctx, archive, size)
 	if err != nil {
 		if ctx.Err() != nil {
 			return NativeSmokeArtifact{}, e.Wrap(e.CodeTimeout, ctx.Err(), "native smoke archive metadata decoding canceled")

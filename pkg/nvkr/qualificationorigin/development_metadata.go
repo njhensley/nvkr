@@ -110,7 +110,14 @@ func (g *GitHub) downloadDevelopmentLocator(ctx context.Context, source *SourceR
 	if err != nil || int64(len(archive)) != size || artifact.Digest != "sha256:"+hex.EncodeToString(digest[:]) {
 		return cistore.Locator{}, e.New(e.CodeVerifyFailed, "development carrier differs from provider integrity metadata")
 	}
-	reader, err := boundedzip.NewReader(ctx, bytes.NewReader(archive), int64(len(archive)), boundedzip.MemberLimitsOnly)
+	return readDevelopmentLocator(ctx, bytes.NewReader(archive), size, name, decodedBytes)
+}
+
+func readDevelopmentLocator(ctx context.Context, archive io.ReaderAt, size int64, name string, decodedBytes *uint64) (cistore.Locator, error) {
+	reader, err := boundedzip.NewMemberLimitedReader(ctx, archive, size)
+	if cause := ctx.Err(); cause != nil {
+		return cistore.Locator{}, e.Wrap(e.CodeTimeout, cause, "decoding development metadata archive canceled")
+	}
 	if err != nil {
 		return cistore.Locator{}, e.Wrap(e.CodeVerifyFailed, err, "decoding development metadata archive")
 	}
@@ -123,11 +130,20 @@ func (g *GitHub) downloadDevelopmentLocator(ctx context.Context, source *SourceR
 	}
 	*decodedBytes += reader.File[0].UncompressedSize64
 	input, err := reader.File[0].Open()
+	if cause := ctx.Err(); cause != nil {
+		if input != nil {
+			_ = input.Close()
+		}
+		return cistore.Locator{}, e.Wrap(e.CodeTimeout, cause, "opening development metadata record canceled")
+	}
 	if err != nil {
 		return cistore.Locator{}, e.Wrap(e.CodeVerifyFailed, err, "opening development metadata record")
 	}
 	raw, readErr := io.ReadAll(io.LimitReader(handoffContextReader{ctx: ctx, reader: input}, cistore.MaxMetadataRecordBytes+1))
 	closeErr := input.Close()
+	if cause := ctx.Err(); cause != nil {
+		return cistore.Locator{}, e.Wrap(e.CodeTimeout, cause, "reading development metadata record canceled")
+	}
 	if readErr != nil || closeErr != nil || len(raw) > cistore.MaxMetadataRecordBytes || uint64(len(raw)) != reader.File[0].UncompressedSize64 {
 		return cistore.Locator{}, e.New(e.CodeVerifyFailed, "development metadata record read failed or exceeded its bound")
 	}
