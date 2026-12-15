@@ -58,4 +58,4 @@ outputs:
     format: bundle-oci
     catalog:
       base: ../../catalogs/management-clusters
-    components: [management-inventory-amd64, site-capnico-amd64, site-capnico-recipe-amd64]
+    components: [management-inventory, site-capnico, site-capnico-recipe]
