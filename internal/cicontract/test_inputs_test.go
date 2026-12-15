@@ -32,6 +32,7 @@ echo "$*"
 `)
 	t.Setenv("REAL_GO", realGo)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("GOFLAGS", "-mod=mod")
 	t.Setenv("GO_TEST_FLAGS", "-short")
 	t.Setenv("GO_TEST_TIMEOUT", "42s")
 	t.Setenv("TEST_INPUTS_BASE", "")
@@ -47,31 +48,35 @@ echo "$*"
 	}
 
 	repo := t.TempDir()
-	f.must(repo, "git", "init", "-q")
-	f.must(repo, "git", "config", "user.name", "Fixture")
-	f.must(repo, "git", "config", "user.email", "test@example.invalid")
 	f.write(repo, "go.mod", "module example.org/check\n")
 	f.write(repo, "mixed/read_test.go", "package mixed\n")
-	f.commit(repo, "no matches")
 	if out, err := makeTarget(t, makefile, repo, "test-inputs"); err != nil || out != "" {
 		t.Fatalf("no matches: %v\n%s", err, out)
 	}
 	f.write(repo, "opt/tool_test.go", "//go:build integration && linux\n\npackage opt\n// toolchains/tool\n")
 	f.write(repo, "mixed/mock_test.go", "//go:build nvkrbootmock\n\npackage mixed\n// inputs/tool\n")
 	f.write(repo, "mixed/tool_windows_test.go", "package mixed\n// toolchains/tool\n")
-	f.commit(repo, "inactive tests")
 	if out, err := makeTarget(t, makefile, repo, "test-inputs"); err != nil || out != "" {
 		t.Fatalf("inactive tests: %v\n%s", err, out)
 	}
 	f.write(repo, "read_test.go", "package check\n// filepath.Join(\"docs\", \"examples\", \"catalog\")\n")
+	f.write(repo, "docs/read_test.go", "package docs\n// docs/examples/catalog\n")
+	f.write(repo, "join/read_test.go", "package join\n// filepath.Join(root, \"inputs\", \"catalog\")\n")
 	f.write(repo, "nested/go.mod", "module example.org/nested\n")
 	f.write(repo, "nested/read_test.go", "package nested_test\n// inputs/catalog\n")
+	f.write(repo, "tools/read_test.go", "package tools\n// toolchains/tool\n")
+	const want = prefix + ". ./docs ./join ./nested ./tools\n"
+	if out, err := makeTarget(t, makefile, repo, "test-inputs"); err != nil || out != want {
+		t.Fatalf("source tree without Git: want %q, got %q (%v)", want, out, err)
+	}
+	f.must(repo, "git", "init", "-q")
+	f.must(repo, "git", "config", "user.name", "Fixture")
+	f.must(repo, "git", "config", "user.email", "test@example.invalid")
 	f.commit(repo, "active tests")
 	f.must(repo, "git", "checkout", "-qb", "upstream")
 	f.write(repo, "inputs/upstream.yaml", "upstream\n")
 	f.commit(repo, "upstream only")
 	f.must(repo, "git", "checkout", "-qb", "feature", "HEAD^")
-	const want = prefix + ". ./nested\n"
 	for _, tc := range []struct {
 		base, path, want string
 	}{
@@ -79,7 +84,12 @@ echo "$*"
 		{"HEAD^", "inputs/catalogs/test.yaml", want},
 		{"HEAD^", "toolchains/tool/Dockerfile", want},
 		{"HEAD^", "testdata/pins.lock.yaml", want},
+		{"HEAD^", "Cargo.lock", want},
+		{"HEAD^", "ui/package-lock.json", want},
+		{"HEAD^", "ui/pnpm-lock.yaml", want},
 		{"HEAD^", "go.sum", want},
+		{"HEAD^", "nested/go.sum", want},
+		{"HEAD^", "nested/go.work.sum", want},
 	} {
 		t.Setenv("TEST_INPUTS_BASE", tc.base)
 		f.write(repo, tc.path, "")

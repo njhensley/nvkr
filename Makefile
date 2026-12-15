@@ -171,16 +171,22 @@ test: ## Fast default tests for CI and agents (no extended fixtures or instrumen
 # A temporary workspace lets one test invocation cover nested modules such as demos/nvke.
 .PHONY: test-inputs
 test-inputs: SHELL := /bin/bash
+# Workspace mode rejects -mod=mod. Keep all other Go flags.
+test-inputs: export GOFLAGS := $(filter-out -mod=mod,$(GOFLAGS))
 test-inputs: ## Run input-consuming test packages sequentially without cached results.
 	@set -efo pipefail; \
 	if [ -n "$${TEST_INPUTS_BASE:-}" ]; then \
 		changed=$$(git diff --name-only --no-renames "$$TEST_INPUTS_BASE...HEAD" -- \
-			inputs/ toolchains/ '*.lock' '*.lock.*' '*-lock.json' '*-lock.yaml' 'go.sum' 'go.work.sum'); \
+			inputs/ toolchains/ '*.lock' '*.lock.*' '*-lock.json' '*-lock.yaml' \
+			':(glob)**/go.sum' ':(glob)**/go.work.sum'); \
 		[ -n "$$changed" ] || exit 0; \
 	fi; \
 	work=$$(mktemp -d); trap 'rm -rf "$$work"' EXIT; \
-	git grep -lE 'inputs/|toolchains/|docs/examples/|Join\(.*"(inputs|toolchains)"|"docs",[[:space:]]*"examples"' \
-		-- '*_test.go' > "$$work/files" || { [ $$? = 1 ] && exit 0; exit 1; }; \
+	grep -rlE --include='*_test.go' --exclude-dir=.git --exclude-dir='.nvkr*' \
+		--exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=testdata \
+		'inputs/|toolchains/|docs/examples/|Join\(.*"(inputs|toolchains)"|"docs",[[:space:]]*"examples"' \
+		. > "$$work/matches" || { [ $$? = 1 ] && exit 0; exit 1; }; \
+	sed 's|^\./||' "$$work/matches" > "$$work/files"; \
 	IFS=$$'\n'; \
 	modules=$$(while read -r file; do \
 		dir=./$$file; dir=$${dir%/*}; \
