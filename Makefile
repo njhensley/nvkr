@@ -167,8 +167,8 @@ test: ## Fast default tests for CI and agents (no extended fixtures or instrumen
 	go test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) $(PKG)
 
 # Set TEST_INPUTS_BASE to limit the check to branches that change inputs or locks.
-# Match literal paths and filepath.Join components outside the opt-in integration
-# suite. A temporary workspace includes nested modules such as demos/nvke.
+# Intersect path references with Go's active test files, including external tests.
+# A temporary workspace lets one test invocation cover nested modules such as demos/nvke.
 .PHONY: test-inputs
 test-inputs: SHELL := /bin/bash
 test-inputs: ## Run input-consuming test packages sequentially without cached results.
@@ -178,15 +178,23 @@ test-inputs: ## Run input-consuming test packages sequentially without cached re
 			inputs/ toolchains/ '*.lock' '*.lock.*' '*-lock.json' '*-lock.yaml' 'go.sum' 'go.work.sum'); \
 		[ -n "$$changed" ] || exit 0; \
 	fi; \
+	work=$$(mktemp -d); trap 'rm -rf "$$work"' EXIT; \
+	git grep -lE 'inputs/|toolchains/|docs/examples/|Join\(.*"(inputs|toolchains)"|"docs",[[:space:]]*"examples"' \
+		-- '*_test.go' > "$$work/files" || { [ $$? = 1 ] && exit 0; exit 1; }; \
 	IFS=$$'\n'; \
-	files=$$(git grep -lE 'inputs/|toolchains/|docs/examples/|Join\(.*"(inputs|toolchains)"|"docs",[[:space:]]*"examples"' -- '*_test.go'); \
-	packages=$$(git --literal-pathspecs grep -L '^//go:build integration$$' -- $$files \
-		| sed -E 's|^|./|; s|/[^/]+$$||' | LC_ALL=C sort -u); \
-	modules=$$(for dir in $$packages; do \
+	modules=$$(while read -r file; do \
+		dir=./$$file; dir=$${dir%/*}; \
 		while [ "$$dir" != . ] && [ ! -f "$$dir/go.mod" ]; do dir=$${dir%/*}; done; \
 		echo "$$dir"; \
-	done | LC_ALL=C sort -u); \
-	work=$$(mktemp -d); trap 'rm -rf "$$work"' EXIT; \
+	done < "$$work/files" | LC_ALL=C sort -u); \
+	for module in $$modules; do \
+		GOWORK=off go -C "$$module" list -find $(filter -tags=% -race,$(GO_TEST_FLAGS)) \
+			-f '{{range .TestGoFiles}}{{$$.Dir}}/{{println .}}{{end}}{{range .XTestGoFiles}}{{$$.Dir}}/{{println .}}{{end}}' ./...; \
+	done > "$$work/active"; \
+	packages=$$(awk 'NR==FNR { matchPath[ENVIRON["PWD"] "/" $$0] = "./" $$0; next } \
+		$$0 in matchPath { print matchPath[$$0] }' "$$work/files" "$$work/active" \
+		| sed 's|/[^/]*$$||' | LC_ALL=C sort -u); \
+	[ -n "$$packages" ] || exit 0; \
 	export GOWORK="$$work/go.work"; \
 	go work init $$modules; \
 	go test -timeout $(GO_TEST_TIMEOUT) $(GO_TEST_FLAGS) -count=1 -p=1 $$packages

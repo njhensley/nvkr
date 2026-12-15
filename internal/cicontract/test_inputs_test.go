@@ -5,8 +5,8 @@ package cicontract
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -19,11 +19,18 @@ func TestInputTestPackages(t *testing.T) {
 	}
 	f := mergeMainFixture{t: t, env: scratchGitEnv(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")}
 	// Capture the invocation instead of recursively testing this package.
+	realGo, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
 	bin := t.TempDir()
 	f.write(bin, "go", `#!/bin/sh
-if [ "$1" = test ]; then echo "$*"; else exec "$REAL_GO" "$@"; fi
+if [ "$1" != test ]; then exec "$REAL_GO" "$@"; fi
+test -f "$GOWORK" || exit 1
+if [ -f nested/go.mod ]; then "$REAL_GO" list -find . ./nested >/dev/null || exit 1; fi
+echo "$*"
 `)
-	t.Setenv("REAL_GO", filepath.Join(runtime.GOROOT(), "bin", "go"))
+	t.Setenv("REAL_GO", realGo)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("GO_TEST_FLAGS", "-short")
 	t.Setenv("GO_TEST_TIMEOUT", "42s")
@@ -44,19 +51,38 @@ if [ "$1" = test ]; then echo "$*"; else exec "$REAL_GO" "$@"; fi
 	f.must(repo, "git", "config", "user.name", "Fixture")
 	f.must(repo, "git", "config", "user.email", "test@example.invalid")
 	f.write(repo, "go.mod", "module example.org/check\n")
-	f.write(repo, "read_test.go", `filepath.Join("docs", "examples", "catalog")`)
-	f.write(repo, "opt/tool_test.go", "//go:build integration\n\npackage opt\n// toolchains/tool\n")
-	f.commit(repo, "base")
-	t.Setenv("TEST_INPUTS_BASE", "HEAD^")
+	f.write(repo, "mixed/read_test.go", "package mixed\n")
+	f.commit(repo, "no matches")
+	if out, err := makeTarget(t, makefile, repo, "test-inputs"); err != nil || out != "" {
+		t.Fatalf("no matches: %v\n%s", err, out)
+	}
+	f.write(repo, "opt/tool_test.go", "//go:build integration && linux\n\npackage opt\n// toolchains/tool\n")
+	f.write(repo, "mixed/mock_test.go", "//go:build nvkrbootmock\n\npackage mixed\n// inputs/tool\n")
+	f.write(repo, "mixed/tool_windows_test.go", "package mixed\n// toolchains/tool\n")
+	f.commit(repo, "inactive tests")
+	if out, err := makeTarget(t, makefile, repo, "test-inputs"); err != nil || out != "" {
+		t.Fatalf("inactive tests: %v\n%s", err, out)
+	}
+	f.write(repo, "read_test.go", "package check\n// filepath.Join(\"docs\", \"examples\", \"catalog\")\n")
+	f.write(repo, "nested/go.mod", "module example.org/nested\n")
+	f.write(repo, "nested/read_test.go", "package nested_test\n// inputs/catalog\n")
+	f.commit(repo, "active tests")
+	f.must(repo, "git", "checkout", "-qb", "upstream")
+	f.write(repo, "inputs/upstream.yaml", "upstream\n")
+	f.commit(repo, "upstream only")
+	f.must(repo, "git", "checkout", "-qb", "feature", "HEAD^")
+	const want = prefix + ". ./nested\n"
 	for _, tc := range []struct {
-		path, want string
+		base, path, want string
 	}{
-		{"docs/examples/guide.md", ""},
-		{"inputs/catalogs/test.yaml", prefix + ".\n"},
-		{"toolchains/tool/Dockerfile", prefix + ".\n"},
-		{"testdata/pins.lock.yaml", prefix + ".\n"},
+		{"upstream", "docs/examples/guide.md", ""},
+		{"HEAD^", "inputs/catalogs/test.yaml", want},
+		{"HEAD^", "toolchains/tool/Dockerfile", want},
+		{"HEAD^", "testdata/pins.lock.yaml", want},
+		{"HEAD^", "go.sum", want},
 	} {
-		f.write(repo, tc.path, "changed\n")
+		t.Setenv("TEST_INPUTS_BASE", tc.base)
+		f.write(repo, tc.path, "")
 		f.commit(repo, tc.path)
 		out, err := makeTarget(t, makefile, repo, "test-inputs")
 		if err != nil || out != tc.want {
