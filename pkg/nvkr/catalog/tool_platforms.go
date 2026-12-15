@@ -217,7 +217,7 @@ func (cat *Catalog) validatePlatformTools() error {
 	return nil
 }
 
-// ForPlatform resolves a release executable's exact platform before graph lowering.
+// ForPlatform selects an exact release executable or producer tool pin before graph lowering.
 // Existing single-platform component values are returned unchanged.
 func (c Component) ForPlatform(platform string) (Component, error) {
 	if c.ToolExecutables != nil {

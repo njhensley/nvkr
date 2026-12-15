@@ -333,8 +333,8 @@ type Component struct {
 	// Tool names the catalog source whose tool pin a pinned-tool producer runs.
 	// ToolExecutable or ToolExecutables is loader-resolved from that source's lock
 	// record; registries cannot author either. Multiple pins are selected by the
-	// output platform before graph lowering. ToolArgs follow the executable and may carry only the typed
-	// tokens RenderToolArgs admits; ToolEnv holds literal variables (ADR-27 §1).
+	// output platform before graph lowering. ToolArgs follow the executable and
+	// may carry only the typed tokens RenderToolArgs admits; ToolEnv holds literal variables (ADR-27 §1).
 	Tool            string            `json:"tool,omitempty"`
 	ToolExecutable  *ToolPin          `json:"toolExecutable,omitempty"`
 	ToolExecutables []ToolPin         `json:"toolExecutables,omitempty"`

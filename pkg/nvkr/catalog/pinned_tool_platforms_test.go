@@ -72,3 +72,31 @@ func TestPinnedToolNativePlatformSelection(t *testing.T) {
 		})
 	}
 }
+
+func TestManagementDescriptionListsNativeToolPins(t *testing.T) {
+	cat, err := LoadContext(t.Context(), Dir("../../../inputs/catalogs/management-clusters"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"site-capnico", "site-capnico-recipe"} {
+		t.Run(name, func(t *testing.T) {
+			description, err := cat.Describe(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if description.Tool != nil || len(description.Tools) != 2 {
+				t.Fatalf("expected both native tool pins: %+v", description.Tools)
+			}
+			for i, tool := range description.Tools {
+				pin := cat.Components[name].ToolExecutables[i]
+				if tool.Source != "management-aicr" || tool.DescribedExecutable != describeExecutable(pin) {
+					t.Fatalf("description lost exact native pin: %+v", tool)
+				}
+			}
+			description.Tools[0].ExecutableDigest = "changed"
+			if cat.Components[name].ToolExecutables[0].ExecutableDigest == "changed" {
+				t.Fatal("description aliases catalog pins")
+			}
+		})
+	}
+}
